@@ -80,6 +80,11 @@ function cancelledSessions(classId: string) {
   )
 }
 
+function googleMapsUrl(address: string) {
+  const baseUrl = ['https:', '//www.google.com', '/maps/search/'].join('')
+  return `${baseUrl}?api=1&query=${encodeURIComponent(address)}`
+}
+
 function formatPaymentMethod(method: RegistrationWithClass['payment_method']) {
   if (method === 'bank_transfer') return '銀行轉帳'
   if (method === 'line_pay') return 'LINE Pay'
@@ -304,6 +309,18 @@ onMounted(async () => {
         <p class="mt-2 text-sm text-gray-500">
           {{ reg.venue_name }} ・ {{ reg.term_name }}
         </p>
+
+        <a
+          v-if="reg.venue_address"
+          :href="googleMapsUrl(reg.venue_address)"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mt-1 inline-flex items-start gap-1 text-sm text-pink-700 transition hover:text-pink-800 hover:underline"
+          :aria-label="`在 Google 地圖查看 ${reg.venue_name} 地址`"
+        >
+          <span aria-hidden="true">📍</span>
+          <span>{{ reg.venue_address }}</span>
+        </a>
 
         <p class="text-sm text-gray-500">
           報名時間：{{ new Date(reg.created_at).toLocaleString('zh-TW') }}

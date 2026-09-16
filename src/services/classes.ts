@@ -16,7 +16,7 @@ export async function fetchOpenClasses(): Promise<ClassWithAvailability[]> {
       id, venue_id, term_id, name, class_code, weekdays, start_time, end_time, capacity,
       business_mode, full_term_price, single_session_price,
       default_base_makeup_capacity, is_open_for_registration, is_active,
-      venues ( name ),
+      venues ( name, address ),
       terms ( name )
     `,
     )
@@ -57,6 +57,7 @@ export async function fetchOpenClasses(): Promise<ClassWithAvailability[]> {
         is_open_for_registration: row.is_open_for_registration,
         is_active: row.is_active,
         venue_name: venue?.name ?? '',
+        venue_address: venue?.address ?? null,
         term_name: term?.name ?? '',
         remaining_seats: seatsError ? null : (seats as number | null),
       }

@@ -68,6 +68,7 @@ export interface DanceClass {
 /** 公開瀏覽頁使用：class + 場地/期別名稱 + 即時剩餘名額（來自 fn_class_remaining_seats）。 */
 export interface ClassWithAvailability extends DanceClass {
   venue_name: string
+  venue_address: string | null
   term_name: string
   remaining_seats: number | null
 }
@@ -105,6 +106,7 @@ export interface RegistrationWithClass extends Registration {
   class_code: string | null
   venue_id: string
   venue_name: string
+  venue_address: string | null
   term_name: string
   order_created_at: string
   total_amount: number

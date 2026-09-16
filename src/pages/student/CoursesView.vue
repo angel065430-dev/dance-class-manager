@@ -99,6 +99,11 @@ function formatSessionDate(date: string) {
   return `${month}/${day}（${weekday}）`
 }
 
+function googleMapsUrl(address: string) {
+  const baseUrl = ['https:', '//www.google.com', '/maps/search/'].join('')
+  return `${baseUrl}?api=1&query=${encodeURIComponent(address)}`
+}
+
 function scheduledSessions(classId: string) {
   return (sessionsByClass.value[classId] ?? []).filter(
     (session) => session.status === 'scheduled',
@@ -200,6 +205,18 @@ onMounted(loadClasses)
           <p class="text-sm text-gray-500">
             {{ cls.venue_name }} ・ {{ cls.term_name }}
           </p>
+
+          <a
+            v-if="cls.venue_address"
+            :href="googleMapsUrl(cls.venue_address)"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mt-1 inline-flex items-start gap-1 text-sm text-pink-700 transition hover:text-pink-800 hover:underline"
+            :aria-label="`在 Google 地圖查看 ${cls.venue_name} 地址`"
+          >
+            <span aria-hidden="true">📍</span>
+            <span>{{ cls.venue_address }}</span>
+          </a>
 
           <p class="mt-1 text-sm text-gray-600">
             {{ formatWeekdays(cls.weekdays) }}
