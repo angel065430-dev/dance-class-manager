@@ -8,7 +8,7 @@
 import { RouterLink, useRoute } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 
-const appName = import.meta.env.VITE_APP_NAME ?? 'Angel Zumba'
+const brandName = 'Zumba with Angel'
 const route = useRoute()
 const { isLoggedIn, isAdmin, user, logout } = useAuth()
 
@@ -27,9 +27,11 @@ async function handleLogout() {
       <div class="mx-auto flex max-w-6xl items-center justify-between gap-3">
         <RouterLink
           :to="{ name: 'home' }"
-          class="shrink-0 text-lg font-semibold text-gray-900 transition hover:text-pink-600"
+          :aria-label="`${brandName} 首頁`"
+          class="shrink-0 text-base transition sm:text-lg"
         >
-          {{ appName }}
+          <span class="font-black italic tracking-tight text-gray-950">Zumba</span>
+          <span class="ml-1 font-semibold text-pink-600">with Angel</span>
         </RouterLink>
 
         <nav
@@ -117,14 +119,17 @@ async function handleLogout() {
     </main>
 
     <footer class="border-t border-pink-100 bg-pink-50/40 px-4 py-7 text-center">
-      <p class="text-base font-bold text-gray-800">{{ appName }}</p>
+      <p class="text-lg">
+        <span class="font-black italic tracking-tight text-gray-950">Zumba</span>
+        <span class="ml-1 font-semibold text-pink-600">with Angel</span>
+      </p>
       <p class="mt-2 text-xs font-medium tracking-[0.16em] text-gray-500">SHINE. MOVE. SMILE.</p>
       <a
         href="https://www.instagram.com/angel.kao_zin/"
         target="_blank"
         rel="noopener noreferrer"
         class="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-pink-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-pink-700 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:ring-offset-2"
-        aria-label="在 Instagram 查看 Angel Zumba"
+        aria-label="在 Instagram 查看 Zumba with Angel"
       >
         Instagram｜@angel.kao_zin
       </a>

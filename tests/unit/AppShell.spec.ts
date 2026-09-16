@@ -30,7 +30,8 @@ describe('AppShell', () => {
       },
     })
 
-    expect(wrapper.text()).toContain('Angel Zumba')
+    expect(wrapper.text()).toContain('Zumba')
+    expect(wrapper.text()).toContain('with Angel')
     expect(wrapper.text()).toContain('SHINE. MOVE. SMILE.')
     expect(wrapper.text()).toContain('@angel.kao_zin')
     expect(wrapper.html()).toContain('hello')

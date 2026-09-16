@@ -15,7 +15,7 @@ const { isLoggedIn, isAdmin } = useAuth()
           <p
             class="mb-5 inline-flex w-fit rounded-full bg-pink-100 px-4 py-2 text-xs font-bold tracking-[0.2em] text-pink-700"
           >
-            ANGEL ZUMBA CLASS
+            ZUMBA WITH ANGEL
           </p>
 
           <h1 class="text-4xl font-black leading-tight text-gray-950 sm:text-5xl lg:text-6xl">
