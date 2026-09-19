@@ -209,8 +209,128 @@ onMounted(loadRegistrations)
       />
     </div>
 
-    <div v-if="!loading && !errorMessage" class="mt-4 overflow-x-auto">
-      <table class="min-w-full divide-y divide-gray-200 text-sm">
+    <div v-if="!loading && !errorMessage" class="mt-4">
+      <div class="space-y-4 sm:hidden">
+        <article
+          v-for="reg in filteredRegistrations"
+          :key="`mobile-${reg.order_id}`"
+          class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="font-bold text-gray-900">
+                {{ studentDisplayName(reg.student_name, reg.student_line_display_name) }}
+              </p>
+              <p class="mt-1 text-sm text-gray-500">{{ reg.student_phone }}</p>
+            </div>
+
+            <span
+              class="shrink-0 rounded-full px-3 py-1 text-xs font-bold"
+              :class="
+                reg.payment_status === 'paid'
+                  ? 'bg-green-50 text-green-700'
+                  : 'bg-amber-50 text-amber-700'
+              "
+            >
+              {{ PAYMENT_STATUS_TEXT[reg.payment_status] ?? reg.payment_status }}
+            </span>
+          </div>
+
+          <div class="mt-4 rounded-xl bg-gray-50 p-3">
+            <p class="text-xs font-medium text-gray-400">報名班級</p>
+            <ul class="mt-2 space-y-3">
+              <li
+                v-for="item in reg.registrations"
+                :key="item.id"
+                class="flex items-center justify-between gap-3"
+              >
+                <span
+                  class="text-sm font-medium text-gray-900"
+                  :class="item.status === 'cancelled' ? 'text-gray-400 line-through' : ''"
+                >
+                  {{ item.class_code ? `${item.class_code}｜` : '' }}{{ item.class_name }}
+                  <span v-if="item.status === 'cancelled'" class="text-xs">（已取消）</span>
+                </span>
+
+                <button
+                  v-if="item.status === 'active' && reg.payment_status === 'pending'"
+                  type="button"
+                  class="shrink-0 rounded-lg border border-red-300 px-3 py-2 text-xs font-medium text-red-700 disabled:opacity-50"
+                  :disabled="cancellingRegistrationId === item.id"
+                  @click="cancelRegistration(item)"
+                >
+                  {{ cancellingRegistrationId === item.id ? '取消中...' : '取消' }}
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <p class="mt-3 text-sm text-gray-600">
+            {{ reg.venue_name }} ・ {{ reg.term_name }}
+          </p>
+
+          <div class="mt-3 border-t border-gray-100 pt-3 text-sm">
+            <div class="flex justify-between gap-3">
+              <span class="text-gray-500">報名時間</span>
+              <span class="text-right text-gray-800">
+                {{ formatDateTime(reg.order_created_at) }}
+              </span>
+            </div>
+
+            <template v-if="reg.payment_status === 'pending' && orderHasActive(reg)">
+              <div class="mt-2 flex justify-between gap-3">
+                <span class="text-gray-500">付款期限</span>
+                <span class="text-right text-gray-800">
+                  {{ formatDateTime(paymentDeadline(reg.order_created_at)) }}
+                </span>
+              </div>
+              <p
+                class="mt-2 text-right text-xs font-bold"
+                :class="isPaymentOverdue(reg) ? 'text-red-700' : 'text-amber-600'"
+              >
+                {{ paymentTimeStatus(reg) }}
+              </p>
+            </template>
+          </div>
+
+          <dl class="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-pink-50/60 p-3 text-sm">
+            <div>
+              <dt class="text-xs text-gray-500">金額</dt>
+              <dd class="mt-1 font-bold text-gray-900">{{ formatCurrency(reg.total_amount) }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-gray-500">付款方式</dt>
+              <dd class="mt-1 text-gray-800">{{ formatPaymentMethod(reg.payment_method) }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-gray-500">末五碼</dt>
+              <dd class="mt-1 font-mono text-gray-800">{{ reg.payment_reference ?? '—' }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-gray-500">報名狀態</dt>
+              <dd class="mt-1 text-gray-800">{{ orderHasActive(reg) ? '有效' : '已取消' }}</dd>
+            </div>
+          </dl>
+
+          <button
+            v-if="reg.payment_status === 'pending' && orderHasActive(reg)"
+            type="button"
+            class="mt-4 min-h-11 w-full rounded-xl bg-green-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+            :disabled="confirmingOrderId === reg.order_id"
+            @click="confirmPayment(reg)"
+          >
+            {{ confirmingOrderId === reg.order_id ? '處理中...' : '確認收款' }}
+          </button>
+
+          <p v-else-if="reg.payment_status === 'paid'" class="mt-4 text-center text-sm font-bold text-green-700">
+            已確認收款
+          </p>
+          <p v-else class="mt-4 text-center text-sm text-gray-500">此訂單無需付款</p>
+        </article>
+      </div>
+
+      <div class="hidden overflow-x-auto sm:block">
+        <table class="min-w-full divide-y divide-gray-200 text-sm">
         <thead>
           <tr class="text-left text-gray-500">
             <th class="py-2 pr-4">學生</th>
@@ -332,7 +452,8 @@ onMounted(loadRegistrations)
             </td>
           </tr>
         </tbody>
-      </table>
+        </table>
+      </div>
 
       <p
         v-if="filteredRegistrations.length === 0"

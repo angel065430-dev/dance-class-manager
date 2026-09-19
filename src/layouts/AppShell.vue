@@ -5,12 +5,21 @@
  * 導覽列顯示與路由守衛只是 UX 層級的便利，不是安全邊界；
  * 真正的存取控制仍由 Supabase RLS 與角色權限在後端執行。
  */
+import { ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 
 const brandName = 'Zumba with Angel'
 const route = useRoute()
 const { isLoggedIn, isAdmin, user, logout } = useAuth()
+const mobileAdminMenuOpen = ref(false)
+
+watch(
+  () => route.fullPath,
+  () => {
+    mobileAdminMenuOpen.value = false
+  },
+)
 
 function navigationClass(active: boolean) {
   return active ? 'font-semibold text-pink-600' : 'text-gray-700 transition hover:text-pink-600'
@@ -59,9 +68,61 @@ async function handleLogout() {
           </template>
 
           <template v-else-if="isLoggedIn && isAdmin">
+            <div class="relative sm:hidden">
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 font-semibold text-pink-600"
+                aria-controls="mobile-admin-menu"
+                :aria-expanded="mobileAdminMenuOpen"
+                @click="mobileAdminMenuOpen = !mobileAdminMenuOpen"
+              >
+                管理
+                <span aria-hidden="true">{{ mobileAdminMenuOpen ? '▲' : '▼' }}</span>
+              </button>
+
+              <div
+                v-if="mobileAdminMenuOpen"
+                id="mobile-admin-menu"
+                class="absolute right-0 z-50 mt-3 w-44 overflow-hidden rounded-xl border border-gray-200 bg-white py-2 text-sm shadow-xl"
+              >
+                <RouterLink
+                  to="/admin/registrations"
+                  class="block px-4 py-3 text-gray-700 hover:bg-pink-50 hover:text-pink-700"
+                >
+                  報名與付款
+                </RouterLink>
+                <RouterLink
+                  to="/admin/students"
+                  class="block px-4 py-3 text-gray-700 hover:bg-pink-50 hover:text-pink-700"
+                >
+                  學生帳號
+                </RouterLink>
+                <RouterLink
+                  to="/admin/classes"
+                  class="block px-4 py-3 text-gray-700 hover:bg-pink-50 hover:text-pink-700"
+                >
+                  期課管理
+                </RouterLink>
+                <RouterLink
+                  to="/admin/terms"
+                  class="block px-4 py-3 text-gray-700 hover:bg-pink-50 hover:text-pink-700"
+                >
+                  期別設定
+                </RouterLink>
+                <RouterLink
+                  to="/admin/venues"
+                  class="block px-4 py-3 text-gray-700 hover:bg-pink-50 hover:text-pink-700"
+                >
+                  場地設定
+                </RouterLink>
+              </div>
+            </div>
             <RouterLink
               to="/admin/registrations"
-              :class="navigationClass(route.name === 'admin-registrations')"
+              :class="[
+                'hidden sm:inline',
+                navigationClass(route.name === 'admin-registrations'),
+              ]"
             >
               管理後台
             </RouterLink>
