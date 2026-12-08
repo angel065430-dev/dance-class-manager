@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import StudentLeaveMakeupPanel from '@/components/StudentLeaveMakeupPanel.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  cancelMySingleSessionRegistration,
   cancelMyPendingRegistration,
   fetchMyRegistrations,
   submitPaymentReference,
@@ -43,6 +45,10 @@ function orderHasActive(reg: (typeof orderGroups.value)[number]) {
 }
 
 function canSelfCancelOrder(reg: (typeof orderGroups.value)[number]) {
+  if (reg.registration_type === 'single_session') {
+    return reg.payment_status === 'pending' &&
+      reg.payment_method === 'line_pay_on_site' && orderHasActive(reg)
+  }
   return (
     reg.payment_status === 'pending' &&
     !reg.payment_method &&
@@ -88,6 +94,8 @@ function googleMapsUrl(address: string) {
 function formatPaymentMethod(method: RegistrationWithClass['payment_method']) {
   if (method === 'bank_transfer') return '銀行轉帳'
   if (method === 'line_pay') return 'LINE Pay'
+  if (method === 'line_pay_on_site') return '到場 LINE Pay'
+  if (method === 'cash_on_site') return '現場付款'
   return ''
 }
 
@@ -195,7 +203,11 @@ async function cancelRegistration(reg: RegistrationWithClass) {
   errorMessage.value = ''
 
   try {
-    await cancelMyPendingRegistration(reg.id)
+    if (reg.registration_type === 'single_session') {
+      await cancelMySingleSessionRegistration(reg.id)
+    } else {
+      await cancelMyPendingRegistration(reg.id)
+    }
     pageActionMessage.value = `已取消「${reg.class_name}」，名額與應付金額已更新。`
     await loadData()
   } catch (err) {
@@ -241,6 +253,8 @@ onMounted(async () => {
       目前還沒有任何報名紀錄。
       <RouterLink to="/courses" class="underline">去瀏覽課程</RouterLink>
     </p>
+
+    <StudentLeaveMakeupPanel />
 
     <ul v-if="orderGroups.length > 0" class="mt-4 space-y-4">
       <li
@@ -359,6 +373,14 @@ onMounted(async () => {
           class="mt-3 rounded bg-gray-50 p-3 text-sm text-gray-600"
         >
           此筆訂單已取消，無需付款。
+        </div>
+
+        <div
+          v-else-if="reg.payment_method === 'line_pay_on_site'"
+          class="mt-3 rounded border border-pink-200 bg-pink-50 p-4 text-sm text-pink-900"
+        >
+          <p class="font-bold">{{ reg.on_site_payment_label ?? '現場待付款' }}</p>
+          <p class="mt-1">請於上課現場使用 LINE Pay；實收後由管理員確認。</p>
         </div>
 
         <div

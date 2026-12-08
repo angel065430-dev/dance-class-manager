@@ -6,6 +6,55 @@ export function generateIdempotencyKey(): string {
   return crypto.randomUUID()
 }
 
+export interface SingleSessionOption {
+  session_id: string
+  class_id: string
+  class_name: string
+  class_code: string | null
+  venue_name: string
+  session_date: string
+  start_at: string
+  end_at: string
+  price: number
+  remaining_seats: number
+  no_show_count: number
+}
+
+export async function fetchOpenSingleSessionOptions(): Promise<SingleSessionOption[]> {
+  const { data, error } = await supabase.rpc('rpc_get_open_single_session_options')
+  if (error) throw error
+  return (data ?? []).map((row: SingleSessionOption) => ({
+    ...row,
+    price: Number(row.price),
+    remaining_seats: Number(row.remaining_seats),
+    no_show_count: Number(row.no_show_count),
+  }))
+}
+
+export async function submitSingleSessionRegistration(sessionId: string): Promise<void> {
+  const { error } = await supabase.rpc('rpc_submit_single_session_registration', {
+    p_session_id: sessionId,
+    p_payment_option: 'line_pay_on_site',
+    p_idempotency_key: generateIdempotencyKey(),
+  })
+  if (error) throw error
+}
+
+export async function cancelMySingleSessionRegistration(registrationId: string): Promise<void> {
+  const { error } = await supabase.rpc('rpc_cancel_my_single_session_registration', {
+    p_registration_id: registrationId,
+  })
+  if (error) throw error
+}
+
+export async function adminConfirmSingleSessionNoShow(registrationId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('rpc_admin_confirm_single_session_no_show', {
+    p_registration_id: registrationId,
+  })
+  if (error) throw error
+  return Number(data)
+}
+
 /**
  * 一次提交一堂或多堂期課報名。全部成功或全部失敗（見
  * rpc_submit_full_term_registrations 的 migration 註解與
@@ -53,7 +102,8 @@ export async function fetchMyRegistrations(): Promise<RegistrationWithClass[]> {
       id, student_id, class_id, term_id, order_id, class_session_id,
       registration_type, status, created_at, cancelled_at, cancelled_reason,
       classes ( name, class_code, venues ( id, name, address ), terms ( name ) ),
-      orders ( created_at, payment_status, payment_method, payment_reference, paid_at, total_amount )
+      orders ( created_at, payment_status, payment_method, payment_reference, paid_at, total_amount, on_site_payment_label ),
+      class_sessions ( start_at, session_date )
     `,
     )
     .order('created_at', { ascending: false })
@@ -65,6 +115,7 @@ export async function fetchMyRegistrations(): Promise<RegistrationWithClass[]> {
     const venue = cls ? (Array.isArray(cls.venues) ? cls.venues[0] : cls.venues) : undefined
     const term = cls ? (Array.isArray(cls.terms) ? cls.terms[0] : cls.terms) : undefined
     const order = Array.isArray(row.orders) ? row.orders[0] : row.orders
+    const session = Array.isArray(row.class_sessions) ? row.class_sessions[0] : row.class_sessions
 
     return {
       id: row.id,
@@ -90,6 +141,9 @@ export async function fetchMyRegistrations(): Promise<RegistrationWithClass[]> {
       payment_method: order?.payment_method ?? null,
       payment_reference: order?.payment_reference ?? null,
       paid_at: order?.paid_at ?? null,
+      on_site_payment_label: order?.on_site_payment_label ?? null,
+      session_start_at: session?.start_at ?? null,
+      session_date: session?.session_date ?? null,
     } satisfies RegistrationWithClass
   })
 }
@@ -108,7 +162,8 @@ export async function fetchAllRegistrationsForAdmin(): Promise<
       id, student_id, class_id, term_id, order_id, class_session_id,
       registration_type, status, created_at, cancelled_at, cancelled_reason,
       classes ( name, class_code, venues ( id, name, address ), terms ( name ) ),
-      orders ( created_at, payment_status, payment_method, payment_reference, paid_at, total_amount ),
+      orders ( created_at, payment_status, payment_method, payment_reference, paid_at, total_amount, on_site_payment_label ),
+      class_sessions ( start_at, session_date ),
       profiles ( name, phone, line_display_name )
     `,
     )
@@ -122,6 +177,7 @@ export async function fetchAllRegistrationsForAdmin(): Promise<
     const term = cls ? (Array.isArray(cls.terms) ? cls.terms[0] : cls.terms) : undefined
     const order = Array.isArray(row.orders) ? row.orders[0] : row.orders
     const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles
+    const session = Array.isArray(row.class_sessions) ? row.class_sessions[0] : row.class_sessions
 
     return {
       id: row.id,
@@ -147,6 +203,9 @@ export async function fetchAllRegistrationsForAdmin(): Promise<
       payment_method: order?.payment_method ?? null,
       payment_reference: order?.payment_reference ?? null,
       paid_at: order?.paid_at ?? null,
+      on_site_payment_label: order?.on_site_payment_label ?? null,
+      session_start_at: session?.start_at ?? null,
+      session_date: session?.session_date ?? null,
       student_name: profile?.name ?? null,
       student_phone: profile?.phone ?? null,
       student_line_display_name: profile?.line_display_name ?? null,

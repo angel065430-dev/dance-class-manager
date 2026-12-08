@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import {
   adminCancelPendingRegistration,
+  adminConfirmSingleSessionNoShow,
   adminMarkOrderPaid,
   fetchAllRegistrationsForAdmin,
 } from '@/services/registrations'
@@ -23,6 +24,7 @@ const classFilter = ref('')
 const searchText = ref('')
 const confirmingOrderId = ref<string | null>(null)
 const cancellingRegistrationId = ref<string | null>(null)
+const noShowRegistrationId = ref<string | null>(null)
 const actionMessage = ref('')
 
 const PAYMENT_STATUS_TEXT: Record<string, string> = {
@@ -74,6 +76,8 @@ function formatCurrency(amount: number) {
 function formatPaymentMethod(method: AdminRegistrationRow['payment_method']) {
   if (method === 'bank_transfer') return '銀行轉帳'
   if (method === 'line_pay') return 'LINE Pay'
+  if (method === 'line_pay_on_site') return '到場 LINE Pay'
+  if (method === 'cash_on_site') return '現場付款'
   return '尚未提交'
 }
 
@@ -179,6 +183,22 @@ async function cancelRegistration(reg: AdminRegistrationRow) {
   }
 }
 
+async function confirmNoShow(reg: AdminRegistrationRow) {
+  if (!window.confirm(`確認 ${reg.student_name ?? reg.student_phone ?? '此學生'} 未到嗎？同一筆只會計一次。`)) return
+  noShowRegistrationId.value = reg.id
+  actionMessage.value = ''
+  errorMessage.value = ''
+  try {
+    const count = await adminConfirmSingleSessionNoShow(reg.id)
+    actionMessage.value = `已記錄未到；此學員累計 ${count} 次。`
+    await loadRegistrations()
+  } catch (err) {
+    errorMessage.value = err instanceof Error ? err.message : '未到確認失敗'
+  } finally {
+    noShowRegistrationId.value = null
+  }
+}
+
 onMounted(loadRegistrations)
 </script>
 
@@ -253,13 +273,22 @@ onMounted(loadRegistrations)
                 </span>
 
                 <button
-                  v-if="item.status === 'active' && reg.payment_status === 'pending'"
+                  v-if="item.status === 'active' && reg.payment_status === 'pending' && item.registration_type !== 'single_session'"
                   type="button"
                   class="shrink-0 rounded-lg border border-red-300 px-3 py-2 text-xs font-medium text-red-700 disabled:opacity-50"
                   :disabled="cancellingRegistrationId === item.id"
                   @click="cancelRegistration(item)"
                 >
                   {{ cancellingRegistrationId === item.id ? '取消中...' : '取消' }}
+                </button>
+                <button
+                  v-if="item.status === 'active' && item.registration_type === 'single_session'"
+                  type="button"
+                  class="shrink-0 rounded-lg border border-amber-400 px-3 py-2 text-xs font-medium text-amber-800 disabled:opacity-50"
+                  :disabled="noShowRegistrationId === item.id"
+                  @click="confirmNoShow(item)"
+                >
+                  {{ noShowRegistrationId === item.id ? '處理中...' : '確認未到' }}
                 </button>
               </li>
             </ul>
@@ -369,13 +398,22 @@ onMounted(loadRegistrations)
                     <span v-if="item.status === 'cancelled'" class="text-xs">（已取消）</span>
                   </span>
                   <button
-                    v-if="item.status === 'active' && reg.payment_status === 'pending'"
+                    v-if="item.status === 'active' && reg.payment_status === 'pending' && item.registration_type !== 'single_session'"
                     type="button"
                     class="shrink-0 rounded border border-red-300 px-2 py-1 text-xs font-medium text-red-700 disabled:opacity-50"
                     :disabled="cancellingRegistrationId === item.id"
                     @click="cancelRegistration(item)"
                   >
                     {{ cancellingRegistrationId === item.id ? '取消中...' : '取消' }}
+                  </button>
+                  <button
+                    v-if="item.status === 'active' && item.registration_type === 'single_session'"
+                    type="button"
+                    class="shrink-0 rounded border border-amber-400 px-2 py-1 text-xs font-medium text-amber-800 disabled:opacity-50"
+                    :disabled="noShowRegistrationId === item.id"
+                    @click="confirmNoShow(item)"
+                  >
+                    {{ noShowRegistrationId === item.id ? '處理中...' : '未到' }}
                   </button>
                 </li>
               </ul>

@@ -111,9 +111,12 @@ export interface RegistrationWithClass extends Registration {
   order_created_at: string
   total_amount: number
   payment_status: 'pending' | 'paid'
-  payment_method: 'bank_transfer' | 'line_pay' | null
+  payment_method: 'bank_transfer' | 'line_pay' | 'cash_on_site' | 'line_pay_on_site' | null
   payment_reference: string | null
   paid_at: string | null
+  on_site_payment_label: string | null
+  session_start_at: string | null
+  session_date: string | null
 }
 
 export type RegistrationFailureReason = 'not_found' | 'not_open' | 'already_registered' | 'full'

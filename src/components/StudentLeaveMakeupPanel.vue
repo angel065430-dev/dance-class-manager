@@ -1,0 +1,195 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import {
+  cancelSessionMakeup,
+  fetchMyLeaveMakeup,
+  reserveSessionMakeup,
+  submitSessionLeave,
+  type LeaveMakeupScope,
+  type LeaveSession,
+  type MakeupBooking,
+  type MakeupSession,
+} from '@/services/leaveMakeup'
+
+const scopes = ref<LeaveMakeupScope[]>([])
+const busy = ref(false)
+const feedback = ref('')
+const error = ref('')
+const requestKeys = new Map<string, string>()
+const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
+  timeZone: 'Asia/Taipei',
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  hourCycle: 'h23',
+})
+
+const bookingLabels = { reserved: '已預約', cancelled: '已取消', used: '已使用' }
+const actionErrors: Record<string, string> = {
+  term_leave_closed: '已過請假截止時間。',
+  makeup_reservation_closed: '已過補課預約截止時間。',
+  makeup_cancellation_closed: '已過補課取消截止時間。',
+  session_capacity_full: '這堂課剛好額滿，未扣點。',
+  insufficient_makeup_points: '同場地、同一期的可用點數不足。',
+  student_already_has_session_seat: '你已經有這堂課的座位。',
+  session_not_available: '這堂課目前無法操作。',
+  active_term_registration_required: '這堂課目前沒有你的有效期課報名。',
+}
+
+function formatTime(value: string) {
+  return taipeiTime.format(new Date(value))
+}
+
+async function refresh() {
+  try {
+    scopes.value = await fetchMyLeaveMakeup()
+  } catch {
+    error.value ||= '請假與補課資料載入失敗，請重新整理後再試。'
+  }
+}
+
+async function run(action: () => Promise<string>) {
+  if (busy.value) return
+  busy.value = true
+  feedback.value = ''
+  error.value = ''
+  try {
+    feedback.value = await action()
+  } catch (cause) {
+    const message =
+      typeof cause === 'object' && cause !== null && 'message' in cause ? String(cause.message) : ''
+    error.value = actionErrors[message] ?? '操作未能確認，請查看最新狀態後再試。'
+  } finally {
+    await refresh()
+    busy.value = false
+  }
+}
+
+function leave(session: LeaveSession) {
+  return run(async () => {
+    const result = await submitSessionLeave(session.session_id)
+    return `請假成功，取得 ${result.points} 點。`
+  })
+}
+
+function reserve(session: MakeupSession) {
+  return run(async () => {
+    const key = requestKeys.get(session.session_id) ?? crypto.randomUUID()
+    requestKeys.set(session.session_id, key)
+    await reserveSessionMakeup(session.session_id, key)
+    return '補課預約成功。'
+  })
+}
+
+function cancel(booking: MakeupBooking) {
+  return run(async () => {
+    await cancelSessionMakeup(booking.id)
+    // A new reservation after cancellation needs a new idempotency key.
+    requestKeys.delete(booking.class_session_id)
+    return `補課已取消，已退回 ${booking.points} 點。`
+  })
+}
+
+onMounted(refresh)
+</script>
+
+<template>
+  <section
+    v-if="scopes.length || error"
+    class="mt-6 space-y-3"
+    aria-labelledby="leave-makeup-title"
+  >
+    <h2 id="leave-makeup-title" class="text-lg font-bold text-gray-900">請假與補課</h2>
+    <p v-if="feedback" role="status" class="text-sm text-green-800">{{ feedback }}</p>
+    <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
+
+    <article
+      v-for="scope in scopes"
+      :key="`${scope.venue_id}:${scope.term_id}`"
+      class="space-y-3 rounded border border-gray-200 bg-white p-4"
+    >
+      <h3 class="font-semibold">{{ scope.venue_name }}・{{ scope.term_name }}</h3>
+      <p class="text-sm">
+        可用點數 <strong>{{ scope.available_points }} 點</strong>
+      </p>
+
+      <details v-if="scope.leaves.length" open>
+        <summary class="cursor-pointer py-2 font-medium">期課堂次請假</summary>
+        <ul class="divide-y divide-gray-200">
+          <li
+            v-for="session in scope.leaves"
+            :key="session.session_id"
+            class="space-y-1 py-3 text-sm"
+          >
+            <p class="font-medium">{{ session.class_name }}・{{ formatTime(session.start_at) }}</p>
+            <p class="text-gray-600">請假截止 {{ formatTime(session.cutoff) }}</p>
+            <p v-if="session.granted_points !== null" class="text-green-800">
+              已請假，取得 {{ session.granted_points }} 點
+            </p>
+            <button
+              v-else-if="session.can_leave"
+              type="button"
+              :disabled="busy"
+              class="min-h-11 rounded border border-gray-300 px-4 disabled:opacity-50"
+              @click="leave(session)"
+            >
+              請假
+            </button>
+            <p v-else class="text-gray-600">目前無法請假</p>
+          </li>
+        </ul>
+      </details>
+
+      <details open>
+        <summary class="cursor-pointer py-2 font-medium">補課堂次</summary>
+        <p v-if="!scope.candidates.length" class="py-2 text-sm text-gray-600">
+          目前沒有可選的堂次。
+        </p>
+        <ul v-else class="divide-y divide-gray-200">
+          <li
+            v-for="session in scope.candidates"
+            :key="session.session_id"
+            class="space-y-1 py-3 text-sm"
+          >
+            <p class="font-medium">{{ session.class_name }}・{{ formatTime(session.start_at) }}</p>
+            <p>需 {{ session.points }} 點・剩餘 {{ session.seats }} 席</p>
+            <p class="text-gray-600">預約／取消截止 {{ formatTime(session.cutoff) }}</p>
+            <button
+              type="button"
+              :disabled="busy || session.seats < 1 || scope.available_points < session.points"
+              class="min-h-11 rounded border border-gray-300 px-4 disabled:opacity-50"
+              @click="reserve(session)"
+            >
+              {{
+                session.seats < 1
+                  ? '已額滿'
+                  : scope.available_points < session.points
+                    ? '點數不足'
+                    : '預約補課'
+              }}
+            </button>
+          </li>
+        </ul>
+      </details>
+
+      <details v-if="scope.bookings.length" open>
+        <summary class="cursor-pointer py-2 font-medium">我的補課</summary>
+        <ul class="divide-y divide-gray-200">
+          <li v-for="booking in scope.bookings" :key="booking.id" class="space-y-1 py-3 text-sm">
+            <p class="font-medium">{{ booking.class_name }}・{{ formatTime(booking.start_at) }}</p>
+            <p>{{ bookingLabels[booking.status] }}・{{ booking.points }} 點</p>
+            <p class="text-gray-600">取消截止 {{ formatTime(booking.cutoff) }}</p>
+            <button
+              v-if="booking.status === 'reserved'"
+              type="button"
+              :disabled="busy"
+              class="min-h-11 rounded border border-gray-300 px-4 disabled:opacity-50"
+              @click="cancel(booking)"
+            >
+              取消補課
+            </button>
+          </li>
+        </ul>
+      </details>
+    </article>
+  </section>
+</template>

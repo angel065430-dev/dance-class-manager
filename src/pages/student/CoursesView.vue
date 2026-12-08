@@ -18,6 +18,9 @@ import {
 import {
   submitFullTermRegistrations,
   generateIdempotencyKey,
+  fetchOpenSingleSessionOptions,
+  submitSingleSessionRegistration,
+  type SingleSessionOption,
 } from '@/services/registrations'
 import type {
   ClassWithAvailability,
@@ -34,6 +37,9 @@ const loading = ref(true)
 const loadError = ref('')
 const submitting = ref(false)
 const result = ref<SubmitRegistrationsResult | null>(null)
+const singleSessions = ref<SingleSessionOption[]>([])
+const bookingSessionId = ref<string | null>(null)
+const singleMessage = ref('')
 
 const FAILURE_REASON_TEXT: Record<string, string> = {
   not_found: '課程不存在',
@@ -63,10 +69,28 @@ async function loadClasses() {
       acc[session.class_id].push(session)
       return acc
     }, {})
+    if (isLoggedIn.value && !isAdmin.value) {
+      singleSessions.value = await fetchOpenSingleSessionOptions()
+    }
   } catch (err) {
     loadError.value = err instanceof Error ? err.message : '課程載入失敗'
   } finally {
     loading.value = false
+  }
+}
+
+async function bookSingleSession(option: SingleSessionOption) {
+  if (option.no_show_count >= 2 || option.remaining_seats <= 0) return
+  bookingSessionId.value = option.session_id
+  singleMessage.value = ''
+  try {
+    await submitSingleSessionRegistration(option.session_id)
+    singleMessage.value = '單堂報名成功，請於現場使用 LINE Pay。'
+    singleSessions.value = await fetchOpenSingleSessionOptions()
+  } catch (err) {
+    singleMessage.value = err instanceof Error ? err.message : '單堂報名失敗'
+  } finally {
+    bookingSessionId.value = null
   }
 }
 
@@ -392,6 +416,46 @@ onMounted(loadClasses)
         </p>
       </template>
     </div>
+
+    <section v-if="isLoggedIn && !isAdmin" class="mt-8 border-t border-gray-200 pt-6">
+      <h2 class="text-lg font-bold text-gray-900">單堂報名</h2>
+      <p class="mt-1 text-sm text-gray-600">
+        僅在開課前 18 小時內、2 小時前開放；到場使用 LINE Pay。
+      </p>
+      <p v-if="singleMessage" class="mt-3 text-sm text-pink-700">{{ singleMessage }}</p>
+      <ul class="mt-4 space-y-3">
+        <li
+          v-for="option in singleSessions"
+          :key="option.session_id"
+          class="rounded-xl border border-gray-200 p-4"
+        >
+          <p class="font-bold text-gray-900">
+            {{ option.class_code ? `${option.class_code}｜` : '' }}{{ option.class_name }}
+          </p>
+          <p class="mt-1 text-sm text-gray-600">
+            {{ option.venue_name }}・{{ new Date(option.start_at).toLocaleString('zh-TW') }}
+          </p>
+          <p class="mt-1 text-sm text-gray-600">
+            NT$ {{ option.price }}・剩餘 {{ option.remaining_seats }} 席
+          </p>
+          <button
+            type="button"
+            class="mt-3 min-h-11 rounded-xl bg-pink-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+            :disabled="option.remaining_seats <= 0 || option.no_show_count >= 2 || bookingSessionId === option.session_id"
+            @click="bookSingleSession(option)"
+          >
+            {{
+              option.no_show_count >= 2
+                ? '現場付款已停用'
+                : bookingSessionId === option.session_id ? '報名中...' : '到場 LINE Pay 報名'
+            }}
+          </button>
+        </li>
+      </ul>
+      <p v-if="singleSessions.length === 0" class="mt-3 text-sm text-gray-500">
+        目前沒有開放中的單堂場次。
+      </p>
+    </section>
   </section>
 </template>
 
