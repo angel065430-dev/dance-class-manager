@@ -44,6 +44,13 @@ function orderHasActive(reg: (typeof orderGroups.value)[number]) {
   return reg.registrations.some((item) => item.status === 'active')
 }
 
+function isCancelledSingleSession(reg: RegistrationWithClass) {
+  return reg.registration_type === 'single_session' &&
+    (sessionsByClass.value[reg.class_id] ?? []).some(
+      (session) => session.id === reg.class_session_id && session.status === 'cancelled',
+    )
+}
+
 function canSelfCancelOrder(reg: (typeof orderGroups.value)[number]) {
   if (reg.registration_type === 'single_session') {
     return reg.payment_status === 'pending' &&
@@ -281,7 +288,7 @@ onMounted(async () => {
               </span>
 
               <button
-                v-if="item.status === 'active' && canSelfCancelOrder(reg)"
+                v-if="item.status === 'active' && !isCancelledSingleSession(item) && canSelfCancelOrder(reg)"
                 type="button"
                 class="shrink-0 rounded border border-red-300 px-3 py-1 text-xs font-medium text-red-700 disabled:opacity-50"
                 :disabled="cancellingRegistrationId === item.id"
@@ -344,7 +351,7 @@ onMounted(async () => {
           class="text-sm"
           :class="orderHasActive(reg) ? 'text-green-700' : 'text-gray-400'"
         >
-          報名狀態：{{ orderHasActive(reg) ? '有效' : '已取消' }}
+          報名狀態：{{ isCancelledSingleSession(reg) ? '停課' : orderHasActive(reg) ? '有效' : '已取消' }}
         </p>
 
         <p
@@ -359,7 +366,14 @@ onMounted(async () => {
         </p>
 
         <div
-          v-if="reg.payment_status === 'paid'"
+          v-if="isCancelledSingleSession(reg)"
+          class="mt-3 rounded bg-gray-50 p-3 text-sm text-gray-700"
+        >
+          此單堂已停課。{{ reg.payment_status === 'paid' ? '原收款紀錄已保留，退款請聯絡教室。' : '無需到場付款。' }}
+        </div>
+
+        <div
+          v-else-if="reg.payment_status === 'paid'"
           class="mt-3 rounded bg-green-50 p-3 text-sm text-green-800"
         >
           已確認收款
