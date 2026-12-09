@@ -66,3 +66,34 @@ export async function updateAdminClassSessionStatus(
 
   return data as AdminClassSession
 }
+
+export async function updateAdminClassSessionTime(
+  session: AdminClassSession,
+  start: string,
+  end: string,
+): Promise<AdminClassSession> {
+  const isTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+  if (!isTime(start) || !isTime(end) || start >= end) {
+    throw new Error('請輸入同一天的開始與結束時間，且結束須晚於開始。')
+  }
+  const { data, error } = await supabase
+    .from('class_sessions')
+    .update({
+      start_at: `${session.session_date}T${start}:00+08:00`,
+      end_at: `${session.session_date}T${end}:00+08:00`,
+    })
+    .eq('id', session.id)
+    .eq('status', 'scheduled')
+    .eq('updated_at', session.updated_at)
+    .select(
+      'id,class_id,session_date,start_at,end_at,status,base_makeup_capacity,notes,created_at,updated_at',
+    )
+    .maybeSingle()
+
+  if (error?.message === 'session_has_active_makeup_bookings') {
+    throw new Error('這堂已有有效補課預約，不能直接調課。')
+  }
+  if (error) throw new Error(error.message)
+  if (!data) throw new Error('這堂的資料已變更，請重新載入後再試。')
+  return data as AdminClassSession
+}

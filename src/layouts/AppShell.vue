@@ -6,13 +6,16 @@
  * 真正的存取控制仍由 Supabase RLS 與角色權限在後端執行。
  */
 import { ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 
 const brandName = 'Zumba with Angel'
 const route = useRoute()
+const router = useRouter()
 const { isLoggedIn, isAdmin, user, logout } = useAuth()
 const mobileAdminMenuOpen = ref(false)
+const loggingOut = ref(false)
+const logoutError = ref('')
 
 watch(
   () => route.fullPath,
@@ -26,7 +29,18 @@ function navigationClass(active: boolean) {
 }
 
 async function handleLogout() {
-  await logout()
+  if (loggingOut.value) return
+  const destination = isAdmin.value ? 'admin-login' : 'student-login'
+  logoutError.value = ''
+  loggingOut.value = true
+  try {
+    await logout()
+    await router.replace({ name: destination })
+  } catch {
+    logoutError.value = '登出未完成，請稍後再試。'
+  } finally {
+    loggingOut.value = false
+  }
 }
 </script>
 
@@ -62,7 +76,7 @@ async function handleLogout() {
 
             <span class="hidden text-gray-400 sm:inline">{{ user?.phone }}</span>
 
-            <button class="text-gray-700 transition hover:text-pink-600" @click="handleLogout">
+            <button class="text-gray-700 transition hover:text-pink-600" :disabled="loggingOut" @click="handleLogout">
               登出
             </button>
           </template>
@@ -155,7 +169,7 @@ async function handleLogout() {
               場地
             </RouterLink>
 
-            <button class="text-gray-700 transition hover:text-pink-600" @click="handleLogout">
+            <button class="text-gray-700 transition hover:text-pink-600" :disabled="loggingOut" @click="handleLogout">
               登出
             </button>
           </template>
@@ -173,6 +187,9 @@ async function handleLogout() {
           </template>
         </nav>
       </div>
+      <p v-if="logoutError" role="alert" class="mx-auto mt-2 max-w-6xl text-sm text-red-700">
+        {{ logoutError }}
+      </p>
     </header>
 
     <main class="flex-1 px-4 py-6 sm:py-8">

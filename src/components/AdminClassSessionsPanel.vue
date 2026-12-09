@@ -5,6 +5,7 @@ import {
   fetchAdminClassSessions,
   generateAdminClassSessions,
   updateAdminClassSessionStatus,
+  updateAdminClassSessionTime,
   type AdminClassSession,
   type ClassSessionStatus,
 } from '@/services/adminClassSessions'
@@ -24,6 +25,9 @@ const generating = ref(false)
 const updatingSessionId = ref<string | null>(null)
 const errorMessage = ref('')
 const successMessage = ref('')
+const editingSessionId = ref<string | null>(null)
+const editStart = ref('')
+const editEnd = ref('')
 
 function formatDate(date: string) {
   const [year, month, day] = date.split('-').map(Number)
@@ -43,8 +47,32 @@ function formatTime(value: string) {
     timeZone: 'Asia/Taipei',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hourCycle: 'h23',
   }).format(new Date(value))
+}
+
+function editTime(session: AdminClassSession) {
+  editingSessionId.value = session.id
+  editStart.value = formatTime(session.start_at)
+  editEnd.value = formatTime(session.end_at)
+  errorMessage.value = ''
+  successMessage.value = ''
+}
+
+async function saveTime(session: AdminClassSession) {
+  updatingSessionId.value = session.id
+  errorMessage.value = ''
+  successMessage.value = ''
+  try {
+    const updated = await updateAdminClassSessionTime(session, editStart.value, editEnd.value)
+    sessions.value = sessions.value.map((item) => item.id === updated.id ? updated : item)
+    editingSessionId.value = null
+    successMessage.value = '已更新這堂的上課時間。'
+  } catch (err) {
+    errorMessage.value = err instanceof Error ? err.message : '更新上課時間失敗'
+  } finally {
+    updatingSessionId.value = null
+  }
 }
 
 async function loadSessions() {
@@ -106,6 +134,7 @@ async function changeStatus(
 watch(
   () => props.classId,
   () => {
+    editingSessionId.value = null
     void loadSessions()
   },
 )
@@ -182,7 +211,22 @@ onMounted(() => {
             </td>
 
             <td class="py-3 pr-4">
-              {{ formatTime(session.start_at) }}–{{ formatTime(session.end_at) }}
+              <form v-if="editingSessionId === session.id" class="space-y-2" @submit.prevent="saveTime(session)">
+                <p class="text-xs text-gray-600">台北時間</p>
+                <label class="flex items-center gap-2">開始
+                  <input v-model="editStart" type="time" required class="rounded border px-2 py-1" />
+                </label>
+                <label class="flex items-center gap-2">結束
+                  <input v-model="editEnd" type="time" required class="rounded border px-2 py-1" />
+                </label>
+                <button class="mr-2 rounded border px-2 py-1" type="submit" :disabled="!!updatingSessionId">
+                  儲存時間
+                </button>
+                <button class="rounded border px-2 py-1" type="button" :disabled="!!updatingSessionId" @click="editingSessionId = null">
+                  取消編輯
+                </button>
+              </form>
+              <span v-else>{{ formatTime(session.start_at) }}–{{ formatTime(session.end_at) }}</span>
             </td>
 
             <td class="py-3 pr-4">
@@ -198,6 +242,15 @@ onMounted(() => {
             </td>
 
             <td class="py-3 pr-4">
+              <button
+                v-if="session.status === 'scheduled' && editingSessionId !== session.id"
+                type="button"
+                :disabled="!!updatingSessionId"
+                class="mr-2 rounded border border-gray-300 px-3 py-1 text-xs disabled:opacity-50"
+                @click="editTime(session)"
+              >
+                編輯時間
+              </button>
               <button
                 v-if="session.status === 'scheduled'"
                 type="button"

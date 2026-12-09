@@ -135,7 +135,8 @@ export function useAuth() {
   }
 
   async function logout() {
-    await supabase.auth.signOut()
+    const { error } = await supabase.auth.signOut()
+    if (error) throw error
     session.value = null
     roles.value = []
   }
