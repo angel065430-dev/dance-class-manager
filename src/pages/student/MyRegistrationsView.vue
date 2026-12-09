@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import StudentLeaveMakeupPanel from '@/components/StudentLeaveMakeupPanel.vue'
+import SessionDoorCode from '@/components/SessionDoorCode.vue'
+import { supabase } from '@/lib/supabaseClient'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -17,6 +19,7 @@ const route = useRoute()
 const router = useRouter()
 
 const registrations = ref<RegistrationWithClass[]>([])
+const doorCodeVenueIds = ref<string[]>([])
 const sessionsByClass = ref<Record<string, PublicClassSession[]>>({})
 const paymentSettingsByVenue = ref<Record<string, VenuePaymentSettings | null>>({})
 const loading = ref(true)
@@ -245,7 +248,17 @@ async function cancelRegistration(reg: RegistrationWithClass) {
   }
 }
 
+async function loadDoorCodeVenues() {
+  try {
+    const { data } = await supabase.from('venues').select('id').eq('door_codes_enabled', true)
+    doorCodeVenueIds.value = (data ?? []).map((venue) => venue.id)
+  } catch {
+    doorCodeVenueIds.value = []
+  }
+}
+
 onMounted(async () => {
+  void loadDoorCodeVenues()
   if (showRegistrationSuccess.value) {
     const query = { ...route.query }
     delete query.registered
@@ -289,8 +302,8 @@ onMounted(async () => {
     </p>
 
     <StudentLeaveMakeupPanel
-      v-show="selectedTab === 'leave' || selectedTab === 'makeup'"
-      :mode="selectedTab === 'leave' ? 'leave' : 'makeup'"
+      :mode="selectedTab === 'leave' || selectedTab === 'makeup' ? selectedTab : null"
+      :door-code-venue-ids="doorCodeVenueIds"
     />
 
     <template v-if="selectedTab === 'term' || selectedTab === 'single'">
@@ -340,11 +353,40 @@ onMounted(async () => {
                 new Date(item.session_start_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' })
               }}
             </p>
+            <SessionDoorCode
+              v-if="
+                item.registration_type === 'single_session' &&
+                item.class_session_id &&
+                item.status === 'active' &&
+                !isCancelledSingleSession(item) &&
+                doorCodeVenueIds.includes(item.venue_id)
+              "
+              :session-id="item.class_session_id"
+            />
             <div
-              v-else-if="item.registration_type === 'full_term'"
+              v-if="item.registration_type === 'full_term'"
               class="mt-2 text-xs font-normal leading-5"
             >
-              <p v-if="scheduledSessions(item.class_id).length > 0" class="text-gray-600">
+              <ul
+                v-if="item.status === 'active' && doorCodeVenueIds.includes(item.venue_id)"
+                class="space-y-2"
+              >
+                <li
+                  v-for="session in scheduledSessions(item.class_id)"
+                  :key="session.id"
+                  class="rounded border border-gray-100 p-2"
+                >
+                  <p>
+                    {{
+                      new Date(session.start_at).toLocaleString('zh-TW', {
+                        timeZone: 'Asia/Taipei',
+                      })
+                    }}
+                  </p>
+                  <SessionDoorCode :session-id="session.id" />
+                </li>
+              </ul>
+              <p v-else-if="scheduledSessions(item.class_id).length > 0" class="text-gray-600">
                 上課日期：
                 {{
                   scheduledSessions(item.class_id)

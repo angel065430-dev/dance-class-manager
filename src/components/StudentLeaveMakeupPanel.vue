@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import SessionDoorCode from '@/components/SessionDoorCode.vue'
 import {
   cancelSessionMakeup,
   fetchMyLeaveMakeup,
@@ -11,7 +12,7 @@ import {
   type MakeupSession,
 } from '@/services/leaveMakeup'
 
-defineProps<{ mode: 'leave' | 'makeup' }>()
+defineProps<{ mode: 'leave' | 'makeup' | null; doorCodeVenueIds: string[] }>()
 
 const scopes = ref<LeaveMakeupScope[]>([])
 const busy = ref(false)
@@ -95,7 +96,7 @@ onMounted(refresh)
 </script>
 
 <template>
-  <section class="mt-6 space-y-3" aria-labelledby="leave-makeup-title">
+  <section v-if="mode" class="mt-6 space-y-3" aria-labelledby="leave-makeup-title">
     <h2 id="leave-makeup-title" class="text-lg font-bold text-gray-900">
       {{ mode === 'leave' ? '期課堂次請假' : '補課' }}
     </h2>
@@ -154,6 +155,10 @@ onMounted(refresh)
                 {{ booking.class_name }}・{{ formatTime(booking.start_at) }}
               </p>
               <p>{{ bookingLabels[booking.status] }}・{{ booking.points }} 點</p>
+              <SessionDoorCode
+                v-if="booking.status !== 'cancelled' && doorCodeVenueIds.includes(scope.venue_id)"
+                :session-id="booking.class_session_id"
+              />
               <p class="text-gray-600">取消截止 {{ formatTime(booking.cutoff) }}</p>
               <button
                 v-if="booking.status === 'reserved'"

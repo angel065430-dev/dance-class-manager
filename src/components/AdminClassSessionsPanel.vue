@@ -1,5 +1,6 @@
 ﻿<script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
+import AdminDailyDoorCode from '@/components/AdminDailyDoorCode.vue'
 import {
   fetchAdminClassSessions,
   generateAdminClassSessions,
@@ -130,6 +131,8 @@ onMounted(() => {
         關閉
       </button>
     </div>
+
+    <AdminDailyDoorCode :class-id="classId" />
 
     <div class="mt-4">
       <button
