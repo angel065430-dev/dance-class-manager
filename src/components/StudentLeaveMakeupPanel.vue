@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import SessionDoorCode from '@/components/SessionDoorCode.vue'
 import {
   cancelSessionMakeup,
@@ -12,12 +12,18 @@ import {
   type MakeupSession,
 } from '@/services/leaveMakeup'
 
-defineProps<{ mode: 'leave' | 'makeup' | null; doorCodeVenueIds: string[] }>()
+defineProps<{
+  mode: 'leave' | 'makeup' | null
+  doorCodeVenueIds: string[]
+  sessionEndTimes: Record<string, string>
+}>()
 
 const scopes = ref<LeaveMakeupScope[]>([])
 const busy = ref(false)
 const feedback = ref('')
 const error = ref('')
+const pendingLeave = ref<LeaveSession | null>(null)
+const leaveDialog = ref<HTMLDialogElement | null>(null)
 const requestKeys = new Map<string, string>()
 const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei',
@@ -67,7 +73,21 @@ async function run(action: () => Promise<string>) {
   }
 }
 
-function leave(session: LeaveSession) {
+async function reviewLeave(session: LeaveSession) {
+  pendingLeave.value = session
+  await nextTick()
+  leaveDialog.value?.showModal()
+}
+
+function closeLeaveDialog() {
+  leaveDialog.value?.close()
+  pendingLeave.value = null
+}
+
+function confirmLeave() {
+  const session = pendingLeave.value
+  if (!session || busy.value) return
+  closeLeaveDialog()
   return run(async () => {
     const result = await submitSessionLeave(session.session_id)
     return `請假成功，取得 ${result.points} 點。`
@@ -133,7 +153,7 @@ onMounted(refresh)
               type="button"
               :disabled="busy"
               class="min-h-11 rounded border border-gray-300 px-4 disabled:opacity-50"
-              @click="leave(session)"
+              @click="reviewLeave(session)"
             >
               請假
             </button>
@@ -160,6 +180,9 @@ onMounted(refresh)
                 :session-id="booking.class_session_id"
               />
               <p class="text-gray-600">取消截止 {{ formatTime(booking.cutoff) }}</p>
+              <p v-if="booking.status !== 'cancelled'" class="text-gray-600">
+                逾時未取消且當天未到，視同已補課，點數不予退回
+              </p>
               <button
                 v-if="booking.status === 'reserved'"
                 type="button"
@@ -208,5 +231,37 @@ onMounted(refresh)
         </section>
       </template>
     </article>
+    <dialog
+      v-if="pendingLeave"
+      ref="leaveDialog"
+      aria-labelledby="leave-confirm-title"
+      class="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-gray-200 bg-white p-5 text-gray-900 shadow-xl backdrop:bg-black/40"
+      @cancel.prevent="closeLeaveDialog"
+    >
+      <form class="space-y-3" @submit.prevent="confirmLeave">
+        <h3 id="leave-confirm-title" class="text-lg font-bold">確認請假</h3>
+        <p class="font-medium">{{ pendingLeave.class_name }}</p>
+        <p class="text-sm">
+          上課時間 {{ formatTime(pendingLeave.start_at) }}
+          <template v-if="sessionEndTimes[pendingLeave.session_id]">
+            至 {{ formatTime(sessionEndTimes[pendingLeave.session_id]) }}
+          </template>
+        </p>
+        <p class="text-sm">請假截止 {{ formatTime(pendingLeave.cutoff) }}</p>
+        <p class="text-sm text-gray-600">請假生效後會釋出名額，且無法撤銷。</p>
+        <div class="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            class="min-h-11 rounded-lg border border-gray-300 px-4"
+            @click="closeLeaveDialog"
+          >
+            返回
+          </button>
+          <button type="submit" class="min-h-11 rounded-lg bg-rose-800 px-4 font-medium text-white">
+            確認請假
+          </button>
+        </div>
+      </form>
+    </dialog>
   </section>
 </template>

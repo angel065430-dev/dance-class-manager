@@ -21,6 +21,13 @@ const router = useRouter()
 const registrations = ref<RegistrationWithClass[]>([])
 const doorCodeVenueIds = ref<string[]>([])
 const sessionsByClass = ref<Record<string, PublicClassSession[]>>({})
+const sessionEndTimes = computed(() =>
+  Object.fromEntries(
+    Object.values(sessionsByClass.value)
+      .flat()
+      .map((session) => [session.id, session.end_at]),
+  ),
+)
 const paymentSettingsByVenue = ref<Record<string, VenuePaymentSettings | null>>({})
 const loading = ref(true)
 const errorMessage = ref('')
@@ -304,6 +311,7 @@ onMounted(async () => {
     <StudentLeaveMakeupPanel
       :mode="selectedTab === 'leave' || selectedTab === 'makeup' ? selectedTab : null"
       :door-code-venue-ids="doorCodeVenueIds"
+      :session-end-times="sessionEndTimes"
     />
 
     <template v-if="selectedTab === 'term' || selectedTab === 'single'">
