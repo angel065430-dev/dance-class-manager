@@ -65,6 +65,30 @@ function orderHasActive(reg: AdminOrderGroup) {
   return reg.registrations.some((item) => item.status === 'active')
 }
 
+function isStoppedSingle(reg: AdminRegistrationRow) {
+  return reg.registration_type === 'single_session' && reg.session_status === 'cancelled'
+}
+
+function canCollectPayment(reg: AdminOrderGroup) {
+  return reg.payment_status === 'pending' && orderHasActive(reg) &&
+    !reg.registrations.some(isStoppedSingle)
+}
+
+function showPaymentDeadline(reg: AdminOrderGroup) {
+  return canCollectPayment(reg) && reg.payment_method !== 'line_pay_on_site'
+}
+
+function paymentStatusLabel(reg: AdminOrderGroup) {
+  if (reg.payment_status === 'pending' && reg.payment_method === 'line_pay_on_site' &&
+      canCollectPayment(reg)) return '現場待付款'
+  return PAYMENT_STATUS_TEXT[reg.payment_status] ?? reg.payment_status
+}
+
+function registrationStatusLabel(reg: AdminOrderGroup) {
+  if (reg.registrations.some(isStoppedSingle)) return '停課'
+  return orderHasActive(reg) ? '有效' : '已取消'
+}
+
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat('zh-TW', {
     style: 'currency',
@@ -252,7 +276,7 @@ onMounted(loadRegistrations)
                   : 'bg-amber-50 text-amber-700'
               "
             >
-              {{ PAYMENT_STATUS_TEXT[reg.payment_status] ?? reg.payment_status }}
+              {{ paymentStatusLabel(reg) }}
             </span>
           </div>
 
@@ -282,7 +306,7 @@ onMounted(loadRegistrations)
                   {{ cancellingRegistrationId === item.id ? '取消中...' : '取消' }}
                 </button>
                 <button
-                  v-if="item.status === 'active' && item.registration_type === 'single_session'"
+                  v-if="item.status === 'active' && item.registration_type === 'single_session' && !isStoppedSingle(item)"
                   type="button"
                   class="shrink-0 rounded-lg border border-amber-400 px-3 py-2 text-xs font-medium text-amber-800 disabled:opacity-50"
                   :disabled="noShowRegistrationId === item.id"
@@ -306,7 +330,7 @@ onMounted(loadRegistrations)
               </span>
             </div>
 
-            <template v-if="reg.payment_status === 'pending' && orderHasActive(reg)">
+            <template v-if="showPaymentDeadline(reg)">
               <div class="mt-2 flex justify-between gap-3">
                 <span class="text-gray-500">付款期限</span>
                 <span class="text-right text-gray-800">
@@ -337,12 +361,12 @@ onMounted(loadRegistrations)
             </div>
             <div>
               <dt class="text-xs text-gray-500">報名狀態</dt>
-              <dd class="mt-1 text-gray-800">{{ orderHasActive(reg) ? '有效' : '已取消' }}</dd>
+              <dd class="mt-1 text-gray-800">{{ registrationStatusLabel(reg) }}</dd>
             </div>
           </dl>
 
           <button
-            v-if="reg.payment_status === 'pending' && orderHasActive(reg)"
+            v-if="canCollectPayment(reg)"
             type="button"
             class="mt-4 min-h-11 w-full rounded-xl bg-green-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
             :disabled="confirmingOrderId === reg.order_id"
@@ -407,7 +431,7 @@ onMounted(loadRegistrations)
                     {{ cancellingRegistrationId === item.id ? '取消中...' : '取消' }}
                   </button>
                   <button
-                    v-if="item.status === 'active' && item.registration_type === 'single_session'"
+                    v-if="item.status === 'active' && item.registration_type === 'single_session' && !isStoppedSingle(item)"
                     type="button"
                     class="shrink-0 rounded border border-amber-400 px-2 py-1 text-xs font-medium text-amber-800 disabled:opacity-50"
                     :disabled="noShowRegistrationId === item.id"
@@ -428,7 +452,7 @@ onMounted(loadRegistrations)
                 {{ formatDateTime(reg.order_created_at) }} 報名
               </div>
 
-              <template v-if="reg.payment_status === 'pending' && orderHasActive(reg)">
+              <template v-if="showPaymentDeadline(reg)">
                 <div class="mt-1 text-gray-500">
                   {{ formatDateTime(paymentDeadline(reg.order_created_at)) }} 前付款
                 </div>
@@ -444,7 +468,7 @@ onMounted(loadRegistrations)
                 已完成付款
               </div>
 
-              <div v-else class="mt-1 text-gray-500">訂單已取消</div>
+              <div v-else-if="!orderHasActive(reg)" class="mt-1 text-gray-500">訂單已取消</div>
             </td>
 
             <td class="py-3 pr-4 align-top font-medium">
@@ -464,17 +488,17 @@ onMounted(loadRegistrations)
                 class="font-medium"
                 :class="reg.payment_status === 'paid' ? 'text-green-700' : 'text-amber-600'"
               >
-                {{ PAYMENT_STATUS_TEXT[reg.payment_status] ?? reg.payment_status }}
+                {{ paymentStatusLabel(reg) }}
               </span>
             </td>
 
             <td class="py-3 pr-4 align-top">
-              {{ orderHasActive(reg) ? '有效' : '已取消' }}
+              {{ registrationStatusLabel(reg) }}
             </td>
 
             <td class="py-3 pr-4 align-top">
               <button
-                v-if="reg.payment_status === 'pending' && orderHasActive(reg)"
+                v-if="canCollectPayment(reg)"
                 type="button"
                 class="rounded bg-green-700 px-3 py-2 text-xs font-medium text-white disabled:opacity-50"
                 :disabled="confirmingOrderId === reg.order_id"

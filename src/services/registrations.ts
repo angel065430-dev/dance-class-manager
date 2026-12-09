@@ -153,7 +153,12 @@ export async function fetchMyRegistrations(): Promise<RegistrationWithClass[]> {
  * 這裡額外 join profiles 取得學生姓名/手機供後台顯示。
  */
 export async function fetchAllRegistrationsForAdmin(): Promise<
-  Array<RegistrationWithClass & { student_name: string | null; student_phone: string | null; student_line_display_name: string | null }>
+  Array<RegistrationWithClass & {
+    student_name: string | null
+    student_phone: string | null
+    student_line_display_name: string | null
+    session_status: 'scheduled' | 'cancelled' | null
+  }>
 > {
   const { data, error } = await supabase
     .from('registrations')
@@ -163,7 +168,7 @@ export async function fetchAllRegistrationsForAdmin(): Promise<
       registration_type, status, created_at, cancelled_at, cancelled_reason,
       classes ( name, class_code, venues ( id, name, address ), terms ( name ) ),
       orders ( created_at, payment_status, payment_method, payment_reference, paid_at, total_amount, on_site_payment_label ),
-      class_sessions!registrations_class_session_id_fkey ( start_at, session_date ),
+      class_sessions!registrations_class_session_id_fkey ( start_at, session_date, status ),
       profiles ( name, phone, line_display_name )
     `,
     )
@@ -207,6 +212,7 @@ export async function fetchAllRegistrationsForAdmin(): Promise<
       session_start_at: session?.start_at ?? null,
       session_date: session?.session_date ?? null,
       student_name: profile?.name ?? null,
+      session_status: session?.status ?? null,
       student_phone: profile?.phone ?? null,
       student_line_display_name: profile?.line_display_name ?? null,
     }
