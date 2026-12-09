@@ -163,7 +163,7 @@ export async function fetchAllRegistrationsForAdmin(): Promise<
       registration_type, status, created_at, cancelled_at, cancelled_reason,
       classes ( name, class_code, venues ( id, name, address ), terms ( name ) ),
       orders ( created_at, payment_status, payment_method, payment_reference, paid_at, total_amount, on_site_payment_label ),
-      class_sessions ( start_at, session_date ),
+      class_sessions!registrations_class_session_id_fkey ( start_at, session_date ),
       profiles ( name, phone, line_display_name )
     `,
     )
