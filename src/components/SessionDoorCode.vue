@@ -53,16 +53,33 @@ async function reveal() {
 </script>
 
 <template>
-  <div class="mt-2 text-sm">
+  <section
+    class="mt-2 min-w-0 space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-normal text-gray-800"
+  >
+    <div class="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+      <h4 class="font-bold text-rose-950">福和教室門禁密碼</h4>
+      <p
+        v-if="code"
+        role="status"
+        aria-label="教室密碼"
+        class="min-w-0 break-all text-[32px] leading-tight font-bold text-rose-900"
+      >
+        {{ code }}
+      </p>
+    </div>
+    <div class="space-y-1 leading-5">
+      <p><strong>上課前 15 分鐘起可進出。</strong></p>
+      <p>輕觸門鎖面板，輸入密碼即可開門。</p>
+      <p>一樓大門與 B1 玻璃門使用同一組密碼。</p>
+    </div>
     <button
       type="button"
-      class="min-h-11 rounded border border-gray-300 px-3"
+      class="min-h-11 rounded-lg border border-rose-300 bg-white px-3 font-medium text-rose-900 disabled:opacity-50"
       :disabled="busy"
       @click="reveal"
     >
       {{ code ? '重新查詢教室密碼' : '查看教室密碼' }}
     </button>
-    <p v-if="code" role="status" class="mt-1 break-all font-semibold">教室密碼：{{ code }}</p>
-    <p v-else-if="message" role="status" class="mt-1 text-gray-600">{{ message }}</p>
-  </div>
+    <p v-if="message" role="status" class="text-gray-600">{{ message }}</p>
+  </section>
 </template>
