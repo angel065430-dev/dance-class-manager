@@ -12,6 +12,7 @@ export interface CreateAdminClassInput {
   business_mode: 'self_operated' | 'external_center'
   full_term_price: number
   single_session_price?: number | null
+  single_session_enabled?: boolean
   default_base_makeup_capacity?: number
   is_open_for_registration?: boolean
   is_active?: boolean
@@ -31,6 +32,7 @@ export interface UpdateAdminClassInput {
   business_mode: 'self_operated' | 'external_center'
   full_term_price: number
   single_session_price?: number | null
+  single_session_enabled?: boolean
   default_base_makeup_capacity?: number
   is_open_for_registration: boolean
   is_active: boolean
@@ -72,6 +74,7 @@ export async function fetchAdminClasses(): Promise<DanceClass[]> {
       business_mode,
       full_term_price,
       single_session_price,
+      single_session_enabled,
       default_base_makeup_capacity,
       is_open_for_registration,
       is_active
@@ -98,6 +101,7 @@ export async function createAdminClass(input: CreateAdminClassInput): Promise<Da
       business_mode: input.business_mode,
       full_term_price: input.full_term_price,
       single_session_price: input.single_session_price ?? null,
+      single_session_enabled: input.single_session_enabled ?? false,
       default_base_makeup_capacity: input.default_base_makeup_capacity ?? 0,
       is_open_for_registration: input.is_open_for_registration ?? false,
       is_active: input.is_active ?? true,
@@ -115,6 +119,7 @@ export async function createAdminClass(input: CreateAdminClassInput): Promise<Da
       business_mode,
       full_term_price,
       single_session_price,
+      single_session_enabled,
       default_base_makeup_capacity,
       is_open_for_registration,
       is_active
@@ -146,6 +151,7 @@ export async function updateAdminClass(
       business_mode: input.business_mode,
       full_term_price: input.full_term_price,
       single_session_price: input.single_session_price ?? null,
+      single_session_enabled: input.single_session_enabled ?? false,
       default_base_makeup_capacity: input.default_base_makeup_capacity ?? 0,
       is_open_for_registration: input.is_open_for_registration,
       is_active: input.is_active,
@@ -164,6 +170,7 @@ export async function updateAdminClass(
       business_mode,
       full_term_price,
       single_session_price,
+      single_session_enabled,
       default_base_makeup_capacity,
       is_open_for_registration,
       is_active

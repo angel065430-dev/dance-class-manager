@@ -107,7 +107,7 @@ function assert(condition, message) {
 }
 
 await checked(`
-  UPDATE public.classes SET single_session_price = 500 WHERE id = '${classId}';
+  UPDATE public.classes SET single_session_price = 500, is_open_for_registration = false WHERE id = '${classId}';
   UPDATE public.class_sessions SET start_at = now() + interval '6 hours',
     end_at = now() + interval '7 hours' WHERE id = '${sessionId}';
   INSERT INTO auth.users (id, email) VALUES ('${admin}', 'single-session-admin@example.test');
@@ -118,6 +118,11 @@ await checked(`
   WHERE id = (SELECT venue_id FROM public.classes WHERE id = '${classId}');`)
 expectError(await query(asStudent(single, submit(cancelledSession, 'line_pay_on_site', 'cancelled'))),
   'single_session_not_open')
+
+await checked(`UPDATE public.classes SET single_session_enabled = true WHERE id = '${classId}';`)
+assert(await checked(asStudent(single, `SELECT count(*) FROM public.rpc_get_open_single_session_options()
+  WHERE session_id = '${sessionId}' AND price = 500;`)) === '1',
+  'The enabled class must offer this slot even with full-term enrollment closed')
 
 // Deliberately reuse the full-term fixture's raw idempotency key.
 const cashKey = 'shared-capacity-fixture'
@@ -203,6 +208,8 @@ await race(asStudent(single, onSiteLinePay),
   asStudent(makeup, submit(secondSession, 'cash_on_site', 'last-seat')),
   (result) => expectError(result, 'session_capacity_full'))
 const winner = JSON.parse(await checked(asStudent(single, onSiteLinePay)))
+assert(await checked(asStudent(makeup, `SELECT count(*) FROM public.rpc_get_open_single_session_options()
+  WHERE session_id = '${secondSession}';`)) === '0', 'Full slots must not be offered')
 assert(winner.payment_status === 'pending' && winner.payment_due_at === null
   && winner.on_site_payment_label === '現場待付款', 'Incorrect on-site LINE Pay receipt')
 assert(await checked(`

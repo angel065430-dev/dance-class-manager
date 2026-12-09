@@ -46,6 +46,8 @@ const editClass = ref({
   end_time: '21:20',
   capacity: 15,
   full_term_price: 0,
+  single_session_enabled: false,
+  single_session_price: null as number | null,
   is_open_for_registration: false,
   is_active: true,
 })
@@ -60,6 +62,8 @@ const newClass = ref({
   end_time: '21:20',
   capacity: 15,
   full_term_price: 0,
+  single_session_enabled: false,
+  single_session_price: null as number | null,
   is_open_for_registration: false,
   is_active: true,
 })
@@ -122,6 +126,8 @@ function openEditForm(danceClass: DanceClass) {
     end_time: formatTime(danceClass.end_time),
     capacity: danceClass.capacity,
     full_term_price: danceClass.full_term_price,
+    single_session_enabled: danceClass.single_session_enabled ?? false,
+    single_session_price: danceClass.single_session_price,
     is_open_for_registration: danceClass.is_open_for_registration,
     is_active: danceClass.is_active,
   }
@@ -154,6 +160,12 @@ async function saveNewClass() {
     saveErrorMessage.value = '期課費用不可小於 0'
     return
   }
+  if (newClass.value.single_session_enabled &&
+      (newClass.value.single_session_price === null || !Number.isFinite(newClass.value.single_session_price) ||
+        newClass.value.single_session_price < 0)) {
+    saveErrorMessage.value = '請輸入有效的單堂價格'
+    return
+  }
 
   saving.value = true
 
@@ -171,6 +183,8 @@ async function saveNewClass() {
       capacity: newClass.value.capacity,
       business_mode: venue?.business_mode ?? 'self_operated',
       full_term_price: newClass.value.full_term_price,
+      single_session_enabled: newClass.value.single_session_enabled,
+      single_session_price: Number.isFinite(newClass.value.single_session_price) ? newClass.value.single_session_price : null,
       is_open_for_registration: newClass.value.is_open_for_registration,
       is_active: newClass.value.is_active,
     })
@@ -208,6 +222,12 @@ async function saveEditedClass() {
     saveErrorMessage.value = '期課費用不可小於 0'
     return
   }
+  if (editClass.value.single_session_enabled &&
+      (editClass.value.single_session_price === null || !Number.isFinite(editClass.value.single_session_price) ||
+        editClass.value.single_session_price < 0)) {
+    saveErrorMessage.value = '請輸入有效的單堂價格'
+    return
+  }
 
   saving.value = true
 
@@ -225,6 +245,8 @@ async function saveEditedClass() {
       capacity: editClass.value.capacity,
       business_mode: venue?.business_mode ?? 'self_operated',
       full_term_price: editClass.value.full_term_price,
+      single_session_enabled: editClass.value.single_session_enabled,
+      single_session_price: Number.isFinite(editClass.value.single_session_price) ? editClass.value.single_session_price : null,
       is_open_for_registration: editClass.value.is_open_for_registration,
       is_active: editClass.value.is_active,
     })
@@ -458,7 +480,17 @@ onMounted(async () => {
             v-model="newClass.is_open_for_registration"
             type="checkbox"
           />
-          開放報名
+          開放期課報名
+        </label>
+        <label class="flex items-center gap-2">
+          <input v-model="newClass.single_session_enabled" type="checkbox" />
+          允許單堂報名
+        </label>
+        <label class="flex items-center gap-2">
+          單堂價格
+          <input v-model.number="newClass.single_session_price" type="number"
+            min="0" step="0.01" :required="newClass.single_session_enabled"
+            class="w-28 rounded border border-gray-300 px-2 py-1" />
         </label>
 
         <label class="flex items-center gap-2">
@@ -605,7 +637,17 @@ onMounted(async () => {
             v-model="editClass.is_open_for_registration"
             type="checkbox"
           />
-          開放報名
+          開放期課報名
+        </label>
+        <label class="flex items-center gap-2">
+          <input v-model="editClass.single_session_enabled" type="checkbox" />
+          允許單堂報名
+        </label>
+        <label class="flex items-center gap-2">
+          單堂價格
+          <input v-model.number="editClass.single_session_price" type="number"
+            min="0" step="0.01" :required="editClass.single_session_enabled"
+            class="w-28 rounded border border-gray-300 px-2 py-1" />
         </label>
 
         <label class="flex items-center gap-2">
@@ -698,6 +740,9 @@ onMounted(async () => {
               >
                 {{ danceClass.is_open_for_registration ? '開放報名' : '未開放' }}
               </span>
+              <p class="mt-1 text-xs text-gray-600">
+                {{ danceClass.single_session_enabled ? `單堂 ${formatPrice(danceClass.single_session_price ?? 0)}` : '單堂未開放' }}
+              </p>
             </td>
 
             <td class="py-3 pr-4">

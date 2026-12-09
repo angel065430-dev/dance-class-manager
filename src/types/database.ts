@@ -60,6 +60,7 @@ export interface DanceClass {
   business_mode: 'self_operated' | 'external_center'
   full_term_price: number
   single_session_price: number | null
+  single_session_enabled?: boolean
   default_base_makeup_capacity: number
   is_open_for_registration: boolean
   is_active: boolean
