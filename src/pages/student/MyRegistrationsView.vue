@@ -8,10 +8,7 @@ import {
   fetchMyRegistrations,
   submitPaymentReference,
 } from '@/services/registrations'
-import {
-  fetchVenuePaymentSettings,
-  type VenuePaymentSettings,
-} from '@/services/paymentSettings'
+import { fetchVenuePaymentSettings, type VenuePaymentSettings } from '@/services/paymentSettings'
 import type { RegistrationWithClass } from '@/types/database'
 import { fetchPublicClassSessions, type PublicClassSession } from '@/services/classSessions'
 import { groupRowsByOrder } from '@/utils/orderGroups'
@@ -34,6 +31,29 @@ const successMessageByOrder = ref<Record<string, string>>({})
 const paymentErrorByOrder = ref<Record<string, string>>({})
 
 const orderGroups = computed(() => groupRowsByOrder(registrations.value))
+const tabs = [
+  { id: 'term', label: '期課報名' },
+  { id: 'leave', label: '請假' },
+  { id: 'makeup', label: '補課' },
+  { id: 'single', label: '單堂報名' },
+] as const
+const selectedTab = ref<(typeof tabs)[number]['id']>('term')
+const cards = computed(() =>
+  orderGroups.value.flatMap((reg) =>
+    reg.registrations
+      .filter(
+        (item) =>
+          item.registration_type ===
+          (selectedTab.value === 'single' ? 'single_session' : 'full_term'),
+      )
+      .map((item) => ({
+        reg,
+        item,
+        showOrderPayment:
+          item.id === (reg.registrations.find((row) => row.status === 'active') ?? reg).id,
+      })),
+  ),
+)
 
 const PAYMENT_STATUS_TEXT: Record<string, string> = {
   pending: '待付款',
@@ -45,16 +65,21 @@ function orderHasActive(reg: (typeof orderGroups.value)[number]) {
 }
 
 function isCancelledSingleSession(reg: RegistrationWithClass) {
-  return reg.registration_type === 'single_session' &&
+  return (
+    reg.registration_type === 'single_session' &&
     (sessionsByClass.value[reg.class_id] ?? []).some(
       (session) => session.id === reg.class_session_id && session.status === 'cancelled',
     )
+  )
 }
 
 function canSelfCancelOrder(reg: (typeof orderGroups.value)[number]) {
   if (reg.registration_type === 'single_session') {
-    return reg.payment_status === 'pending' &&
-      reg.payment_method === 'line_pay_on_site' && orderHasActive(reg)
+    return (
+      reg.payment_status === 'pending' &&
+      reg.payment_method === 'line_pay_on_site' &&
+      orderHasActive(reg)
+    )
   }
   return (
     reg.payment_status === 'pending' &&
@@ -82,15 +107,11 @@ function formatSessionDate(date: string) {
 }
 
 function scheduledSessions(classId: string) {
-  return (sessionsByClass.value[classId] ?? []).filter(
-    (session) => session.status === 'scheduled',
-  )
+  return (sessionsByClass.value[classId] ?? []).filter((session) => session.status === 'scheduled')
 }
 
 function cancelledSessions(classId: string) {
-  return (sessionsByClass.value[classId] ?? []).filter(
-    (session) => session.status === 'cancelled',
-  )
+  return (sessionsByClass.value[classId] ?? []).filter((session) => session.status === 'cancelled')
 }
 
 function googleMapsUrl(address: string) {
@@ -239,6 +260,20 @@ onMounted(async () => {
   <section class="mx-auto max-w-2xl">
     <h1 class="text-xl font-bold text-gray-900">我的報名</h1>
 
+    <nav aria-label="報名分類" class="mt-4 grid grid-cols-4 gap-1 rounded-xl bg-gray-100 p-1">
+      <button
+        v-for="tab in tabs"
+        :key="tab.id"
+        type="button"
+        :aria-pressed="selectedTab === tab.id"
+        class="min-h-11 rounded-lg px-1 text-sm font-medium"
+        :class="selectedTab === tab.id ? 'bg-white text-pink-800 shadow-sm' : 'text-gray-600'"
+        @click="selectedTab = tab.id"
+      >
+        {{ tab.label }}
+      </button>
+    </nav>
+
     <div
       v-if="showRegistrationSuccess"
       class="mt-4 rounded border border-green-300 bg-green-50 p-4 text-green-800"
@@ -253,42 +288,41 @@ onMounted(async () => {
       {{ pageActionMessage }}
     </p>
 
-    <p
-      v-if="!loading && registrations.length === 0 && !errorMessage"
-      class="mt-4 text-sm text-gray-500"
-    >
-      目前還沒有任何報名紀錄。
-      <RouterLink to="/courses" class="underline">去瀏覽課程</RouterLink>
-    </p>
+    <StudentLeaveMakeupPanel
+      v-show="selectedTab === 'leave' || selectedTab === 'makeup'"
+      :mode="selectedTab === 'leave' ? 'leave' : 'makeup'"
+    />
 
-    <StudentLeaveMakeupPanel />
+    <template v-if="selectedTab === 'term' || selectedTab === 'single'">
+      <p v-if="!loading && cards.length === 0 && !errorMessage" class="mt-4 text-sm text-gray-500">
+        目前還沒有任何報名紀錄。
+        <RouterLink to="/courses" class="underline">去瀏覽課程</RouterLink>
+      </p>
 
-    <ul v-if="orderGroups.length > 0" class="mt-4 space-y-4">
-      <li
-        v-for="reg in orderGroups"
-        :key="reg.order_id"
-        class="rounded border border-gray-200 bg-white p-4"
-      >
-        <p class="text-xs font-medium text-gray-400">同一筆訂單包含</p>
-        <ul class="mt-1 space-y-2 font-medium text-gray-900">
-          <li
-            v-for="item in reg.registrations"
-            :key="item.id"
-            class="rounded-lg bg-gray-50 px-3 py-3"
-          >
+      <ul v-if="cards.length > 0" class="mt-4 space-y-4">
+        <li
+          v-for="{ reg, item, showOrderPayment } in cards"
+          :key="item.id"
+          class="rounded border border-gray-200 bg-white p-4"
+        >
+          <div class="font-medium text-gray-900">
             <div class="flex items-center justify-between gap-3">
               <span
                 class="min-w-0"
                 :class="item.status === 'cancelled' ? 'text-gray-400 line-through' : ''"
               >
-                • {{ item.class_code ? `${item.class_code}｜` : '' }}{{ item.class_name }}
+                {{ item.class_code ? `${item.class_code}｜` : '' }}{{ item.class_name }}
                 <span v-if="item.status === 'cancelled'" class="text-xs no-underline">
                   （已取消）
                 </span>
               </span>
 
               <button
-                v-if="item.status === 'active' && !isCancelledSingleSession(item) && canSelfCancelOrder(reg)"
+                v-if="
+                  item.status === 'active' &&
+                  !isCancelledSingleSession(item) &&
+                  canSelfCancelOrder(reg)
+                "
                 type="button"
                 class="shrink-0 rounded border border-red-300 px-3 py-1 text-xs font-medium text-red-700 disabled:opacity-50"
                 :disabled="cancellingRegistrationId === item.id"
@@ -298,7 +332,18 @@ onMounted(async () => {
               </button>
             </div>
 
-            <div class="mt-2 pl-3 text-xs font-normal leading-5">
+            <p
+              v-if="item.registration_type === 'single_session' && item.session_start_at"
+              class="mt-2 text-sm text-gray-600"
+            >
+              {{
+                new Date(item.session_start_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' })
+              }}
+            </p>
+            <div
+              v-else-if="item.registration_type === 'full_term'"
+              class="mt-2 text-xs font-normal leading-5"
+            >
               <p v-if="scheduledSessions(item.class_id).length > 0" class="text-gray-600">
                 上課日期：
                 {{
@@ -317,189 +362,193 @@ onMounted(async () => {
                 }}
               </p>
 
-              <p
-                v-if="(sessionsByClass[item.class_id] ?? []).length === 0"
-                class="text-gray-400"
-              >
+              <p v-if="(sessionsByClass[item.class_id] ?? []).length === 0" class="text-gray-400">
                 上課日期尚未公布
               </p>
             </div>
-          </li>
-        </ul>
+          </div>
 
-        <p class="mt-2 text-sm text-gray-500">
-          {{ reg.venue_name }} ・ {{ reg.term_name }}
-        </p>
+          <p class="mt-2 text-sm text-gray-500">{{ reg.venue_name }} ・ {{ reg.term_name }}</p>
 
-        <a
-          v-if="reg.venue_address"
-          :href="googleMapsUrl(reg.venue_address)"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="mt-1 inline-flex items-start gap-1 text-sm text-pink-700 transition hover:text-pink-800 hover:underline"
-          :aria-label="`在 Google 地圖查看 ${reg.venue_name} 地址`"
-        >
-          <span aria-hidden="true">📍</span>
-          <span>{{ reg.venue_address }}</span>
-        </a>
+          <a
+            v-if="reg.venue_address"
+            :href="googleMapsUrl(reg.venue_address)"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mt-1 inline-flex items-start gap-1 text-sm text-pink-700 transition hover:text-pink-800 hover:underline"
+            :aria-label="`在 Google 地圖查看 ${reg.venue_name} 地址`"
+          >
+            <span aria-hidden="true">📍</span>
+            <span>{{ reg.venue_address }}</span>
+          </a>
 
-        <p class="text-sm text-gray-500">
-          報名時間：{{ new Date(reg.created_at).toLocaleString('zh-TW') }}
-        </p>
-
-        <p
-          class="text-sm"
-          :class="orderHasActive(reg) ? 'text-green-700' : 'text-gray-400'"
-        >
-          報名狀態：{{ isCancelledSingleSession(reg) ? '停課' : orderHasActive(reg) ? '有效' : '已取消' }}
-        </p>
-
-        <p
-          class="mt-1 text-sm font-medium"
-          :class="reg.payment_status === 'paid' ? 'text-green-700' : 'text-amber-600'"
-        >
-          付款狀態：{{ PAYMENT_STATUS_TEXT[reg.payment_status] ?? reg.payment_status }}
-        </p>
-
-        <p class="mt-1 text-sm font-semibold text-gray-900">
-          應付金額：{{ formatCurrency(reg.total_amount) }}
-        </p>
-
-        <div
-          v-if="isCancelledSingleSession(reg)"
-          class="mt-3 rounded bg-gray-50 p-3 text-sm text-gray-700"
-        >
-          此單堂已停課。{{ reg.payment_status === 'paid' ? '原收款紀錄已保留，退款請聯絡教室。' : '無需到場付款。' }}
-        </div>
-
-        <div
-          v-else-if="reg.payment_status === 'paid'"
-          class="mt-3 rounded bg-green-50 p-3 text-sm text-green-800"
-        >
-          已確認收款
-          <span v-if="reg.payment_method">
-            ・{{ formatPaymentMethod(reg.payment_method) }}
-          </span>
-        </div>
-
-        <div
-          v-else-if="!orderHasActive(reg)"
-          class="mt-3 rounded bg-gray-50 p-3 text-sm text-gray-600"
-        >
-          此筆訂單已取消，無需付款。
-        </div>
-
-        <div
-          v-else-if="reg.payment_method === 'line_pay_on_site'"
-          class="mt-3 rounded border border-pink-200 bg-pink-50 p-4 text-sm text-pink-900"
-        >
-          <p class="font-bold">{{ reg.on_site_payment_label ?? '現場待付款' }}</p>
-          <p class="mt-1">請於上課現場使用 LINE Pay；實收後由管理員確認。</p>
-        </div>
-
-        <div
-          v-else
-          class="mt-4 rounded border border-amber-200 bg-amber-50 p-4"
-        >
-          <template v-if="paymentSettingsByVenue[reg.venue_id]">
-            <p class="font-semibold text-gray-900">付款方式</p>
-
-            <p
-              v-if="reg.payment_method || reg.payment_reference"
-              class="mt-2 rounded bg-amber-100 p-2 text-xs text-amber-800"
-            >
-              你已提交付款資訊；如需取消報名，請聯絡老師協助處理。
-            </p>
-
-            <div class="mt-3">
-              <p class="font-medium text-gray-900">銀行轉帳</p>
-
-              <p class="mt-1 text-sm text-gray-700">
-                {{ paymentSettingsByVenue[reg.venue_id]?.bank_name }}
-                <span v-if="paymentSettingsByVenue[reg.venue_id]?.bank_code">
-                  （{{ paymentSettingsByVenue[reg.venue_id]?.bank_code }}）
-                </span>
-              </p>
-
-              <p class="text-sm text-gray-700">
-                帳號：{{ paymentSettingsByVenue[reg.venue_id]?.bank_account }}
-              </p>
-
-              <label class="mt-3 block text-sm font-medium text-gray-700">
-                匯款帳號末五碼
-              </label>
-
-              <div class="mt-1 flex gap-2">
-                <input
-                  v-model="paymentReferenceByOrder[reg.order_id]"
-                  inputmode="numeric"
-                  maxlength="5"
-                  placeholder="例如：12345"
-                  class="min-w-0 flex-1 rounded border border-gray-300 px-3 py-2 text-sm"
-                />
-
-                <button
-                  type="button"
-                  class="rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-                  :disabled="submittingOrderId === reg.order_id"
-                  @click="submitBankTransfer(reg)"
-                >
-                  提交
-                </button>
-              </div>
-
-              <p
-                v-if="reg.payment_method === 'bank_transfer' && reg.payment_reference"
-                class="mt-2 text-xs text-amber-700"
-              >
-                已提交末五碼 {{ reg.payment_reference }}，待老師確認。
-              </p>
-            </div>
-
-            <div class="mt-5 border-t border-amber-200 pt-4">
-              <p class="font-medium text-gray-900">LINE Pay</p>
-
-              <p class="mt-1 text-sm text-gray-700">
-                {{ paymentSettingsByVenue[reg.venue_id]?.line_pay_instructions }}
-              </p>
-
-              <button
-                type="button"
-                class="mt-3 rounded border border-gray-900 px-4 py-2 text-sm font-medium text-gray-900 disabled:opacity-50"
-                :disabled="submittingOrderId === reg.order_id"
-                @click="submitLinePay(reg)"
-              >
-                登記使用 LINE Pay
-              </button>
-
-              <p
-                v-if="reg.payment_method === 'line_pay'"
-                class="mt-2 text-xs text-amber-700"
-              >
-                已登記 LINE Pay，待老師確認收款。
-              </p>
-            </div>
-
-            <p
-              v-if="successMessageByOrder[reg.order_id]"
-              class="mt-3 text-sm text-green-700"
-            >
-              {{ successMessageByOrder[reg.order_id] }}
-            </p>
-
-            <p
-              v-if="paymentErrorByOrder[reg.order_id]"
-              class="mt-3 text-sm text-red-600"
-            >
-              {{ paymentErrorByOrder[reg.order_id] }}
-            </p>
-          </template>
-
-          <p v-else class="text-sm text-red-600">
-            付款資訊尚未設定，請聯絡老師。
+          <p class="text-sm text-gray-500">
+            報名時間：{{ new Date(reg.created_at).toLocaleString('zh-TW') }}
           </p>
-        </div>
-      </li>
-    </ul>
+
+          <p
+            class="text-sm"
+            :class="
+              item.status === 'active' && !isCancelledSingleSession(item)
+                ? 'text-green-700'
+                : 'text-gray-500'
+            "
+          >
+            報名狀態：{{
+              isCancelledSingleSession(item) ? '停課' : item.status === 'active' ? '有效' : '已取消'
+            }}
+          </p>
+
+          <p
+            class="mt-1 text-sm font-medium"
+            :class="reg.payment_status === 'paid' ? 'text-green-700' : 'text-amber-600'"
+          >
+            {{ item.registration_type === 'full_term' ? '訂單付款狀態' : '付款狀態' }}：{{
+              !isCancelledSingleSession(item) &&
+              item.status === 'active' &&
+              reg.on_site_payment_label
+                ? reg.on_site_payment_label
+                : (PAYMENT_STATUS_TEXT[reg.payment_status] ?? reg.payment_status)
+            }}
+          </p>
+
+          <template v-if="showOrderPayment">
+            <p class="mt-1 text-sm font-semibold text-gray-900">
+              {{ reg.registrations.length > 1 ? '合併訂單金額' : '訂單金額' }}：{{
+                formatCurrency(reg.total_amount)
+              }}
+            </p>
+            <p v-if="reg.registrations.length > 1" class="mt-1 text-xs text-gray-500">
+              同一筆訂單：{{ reg.class_names.join('、') }}
+            </p>
+
+            <div
+              v-if="isCancelledSingleSession(reg)"
+              class="mt-3 rounded bg-gray-50 p-3 text-sm text-gray-700"
+            >
+              此單堂已停課。{{
+                reg.payment_status === 'paid'
+                  ? '原收款紀錄已保留，退款請聯絡教室。'
+                  : '無需到場付款。'
+              }}
+            </div>
+
+            <div
+              v-else-if="reg.payment_status === 'paid'"
+              class="mt-3 rounded bg-green-50 p-3 text-sm text-green-800"
+            >
+              已確認收款
+              <span v-if="reg.payment_method">
+                ・{{ formatPaymentMethod(reg.payment_method) }}
+              </span>
+            </div>
+
+            <div
+              v-else-if="!orderHasActive(reg)"
+              class="mt-3 rounded bg-gray-50 p-3 text-sm text-gray-600"
+            >
+              此筆訂單已取消，無需付款。
+            </div>
+
+            <div
+              v-else-if="reg.payment_method === 'line_pay_on_site'"
+              class="mt-3 rounded border border-pink-200 bg-pink-50 p-4 text-sm text-pink-900"
+            >
+              <p class="font-bold">{{ reg.on_site_payment_label ?? '現場待付款' }}</p>
+              <p class="mt-1">請於上課現場使用 LINE Pay；實收後由管理員確認。</p>
+            </div>
+
+            <div v-else class="mt-4 rounded border border-amber-200 bg-amber-50 p-4">
+              <template v-if="paymentSettingsByVenue[reg.venue_id]">
+                <p class="font-semibold text-gray-900">付款方式</p>
+
+                <p
+                  v-if="reg.payment_method || reg.payment_reference"
+                  class="mt-2 rounded bg-amber-100 p-2 text-xs text-amber-800"
+                >
+                  你已提交付款資訊；如需取消報名，請聯絡老師協助處理。
+                </p>
+
+                <div class="mt-3">
+                  <p class="font-medium text-gray-900">銀行轉帳</p>
+
+                  <p class="mt-1 text-sm text-gray-700">
+                    {{ paymentSettingsByVenue[reg.venue_id]?.bank_name }}
+                    <span v-if="paymentSettingsByVenue[reg.venue_id]?.bank_code">
+                      （{{ paymentSettingsByVenue[reg.venue_id]?.bank_code }}）
+                    </span>
+                  </p>
+
+                  <p class="text-sm text-gray-700">
+                    帳號：{{ paymentSettingsByVenue[reg.venue_id]?.bank_account }}
+                  </p>
+
+                  <label class="mt-3 block text-sm font-medium text-gray-700">
+                    匯款帳號末五碼
+                  </label>
+
+                  <div class="mt-1 flex gap-2">
+                    <input
+                      v-model="paymentReferenceByOrder[reg.order_id]"
+                      inputmode="numeric"
+                      maxlength="5"
+                      placeholder="例如：12345"
+                      class="min-w-0 flex-1 rounded border border-gray-300 px-3 py-2 text-sm"
+                    />
+
+                    <button
+                      type="button"
+                      class="rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                      :disabled="submittingOrderId === reg.order_id"
+                      @click="submitBankTransfer(reg)"
+                    >
+                      提交
+                    </button>
+                  </div>
+
+                  <p
+                    v-if="reg.payment_method === 'bank_transfer' && reg.payment_reference"
+                    class="mt-2 text-xs text-amber-700"
+                  >
+                    已提交末五碼 {{ reg.payment_reference }}，待老師確認。
+                  </p>
+                </div>
+
+                <div class="mt-5 border-t border-amber-200 pt-4">
+                  <p class="font-medium text-gray-900">LINE Pay</p>
+
+                  <p class="mt-1 text-sm text-gray-700">
+                    {{ paymentSettingsByVenue[reg.venue_id]?.line_pay_instructions }}
+                  </p>
+
+                  <button
+                    type="button"
+                    class="mt-3 rounded border border-gray-900 px-4 py-2 text-sm font-medium text-gray-900 disabled:opacity-50"
+                    :disabled="submittingOrderId === reg.order_id"
+                    @click="submitLinePay(reg)"
+                  >
+                    登記使用 LINE Pay
+                  </button>
+
+                  <p v-if="reg.payment_method === 'line_pay'" class="mt-2 text-xs text-amber-700">
+                    已登記 LINE Pay，待老師確認收款。
+                  </p>
+                </div>
+
+                <p v-if="successMessageByOrder[reg.order_id]" class="mt-3 text-sm text-green-700">
+                  {{ successMessageByOrder[reg.order_id] }}
+                </p>
+
+                <p v-if="paymentErrorByOrder[reg.order_id]" class="mt-3 text-sm text-red-600">
+                  {{ paymentErrorByOrder[reg.order_id] }}
+                </p>
+              </template>
+
+              <p v-else class="text-sm text-red-600">付款資訊尚未設定，請聯絡老師。</p>
+            </div>
+          </template>
+        </li>
+      </ul>
+    </template>
   </section>
 </template>
