@@ -162,6 +162,9 @@ verify_jwt = false
 [functions.student-pin-login]
 verify_jwt = false
 
+[functions.student-change-pin]
+verify_jwt = false
+
 [auth.third_party.firebase]
 enabled = false
 

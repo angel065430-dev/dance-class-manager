@@ -5,6 +5,15 @@ import { functionErrorMessage } from '@/utils/functionErrors'
 interface ResetPinResult { success: boolean; pin?: string; error?: string }
 interface InvitationResult { success: boolean; invitation_code?: string; expires_at?: string; error?: string }
 
+export async function changeStudentPin(currentPin: string, newPin: string, confirmPin: string) {
+  const fallback = 'PIN 更改失敗，請稍後再試'
+  const { data, error } = await supabase.functions.invoke<{ success: boolean }>('student-change-pin', {
+    body: { currentPin, newPin, confirmPin },
+  })
+  if (error) throw new Error(await functionErrorMessage(error, fallback))
+  if (!data?.success) throw new Error(fallback)
+}
+
 export async function adminResetStudentPin(rawPhone: string, reason: string): Promise<{ pin: string }> {
   const normalized = normalizeTaiwanPhone(rawPhone)
   if (!normalized.ok) throw new Error(normalized.error)

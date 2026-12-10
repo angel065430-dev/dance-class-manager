@@ -40,6 +40,12 @@ const router = createRouter({
       meta: { requiresStudent: true },
     },
     {
+      path: '/my-account',
+      name: 'my-account',
+      component: () => import('@/pages/student/MyAccountView.vue'),
+      meta: { requiresStudent: true },
+    },
+    {
       path: '/admin',
       redirect: { name: 'admin-registrations' },
     },

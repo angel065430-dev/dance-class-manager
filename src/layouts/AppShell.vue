@@ -59,7 +59,7 @@ async function handleLogout() {
 
         <nav
           aria-label="主要導覽"
-          class="flex items-center justify-end gap-3 whitespace-nowrap text-xs sm:gap-4 sm:text-sm"
+          class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 whitespace-nowrap text-xs sm:gap-x-4 sm:text-sm"
         >
           <RouterLink to="/courses" :class="navigationClass(route.name === 'courses')">
             <span class="sm:hidden">課程</span>
@@ -72,6 +72,10 @@ async function handleLogout() {
               :class="navigationClass(route.name === 'my-registrations')"
             >
               我的報名
+            </RouterLink>
+
+            <RouterLink to="/my-account" :class="navigationClass(route.name === 'my-account')">
+              我的帳號
             </RouterLink>
 
             <span class="hidden text-gray-400 sm:inline">{{ user?.phone }}</span>

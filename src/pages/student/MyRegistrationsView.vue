@@ -89,6 +89,24 @@ const cards = computed(() =>
       })),
   ),
 )
+const cardGroups = computed(() => {
+  const groups = new Map<string, typeof cards.value>()
+  for (const card of cards.value) {
+    const key = selectedTab.value === 'term' ? card.item.class_id : card.item.id
+    groups.set(key, [...(groups.get(key) ?? []), card])
+  }
+  return [...groups.entries()].map(([key, items]) => ({
+    key,
+    items: items.sort((a, b) => Number(b.item.status === 'active') - Number(a.item.status === 'active')),
+  }))
+})
+
+function hasClassToday(item: RegistrationWithClass) {
+  return item.status === 'active' && (sessionsByClass.value[item.class_id] ?? []).some(
+    (session) => session.status === 'scheduled' &&
+      taipeiDate.format(new Date(session.start_at)) === taipeiDate.format(now.value),
+  )
+}
 
 const PAYMENT_STATUS_TEXT: Record<string, string> = {
   pending: '待付款',
@@ -371,13 +389,26 @@ onUnmounted(() => clearInterval(clock))
 
       <ul v-if="cards.length > 0" class="mt-4 space-y-4">
         <li
-          v-for="{ reg, item, showOrderPayment } in cards"
-          :key="item.id"
+          v-for="group in cardGroups"
+          :key="group.key"
           class="rounded border border-gray-200 bg-white p-4"
         >
+          <component :is="selectedTab === 'term' ? 'details' : 'div'">
+            <summary v-if="selectedTab === 'term'" class="cursor-pointer py-2 font-medium">
+              {{ classTitle(group.items[0].item) }}
+              <span v-if="hasClassToday(group.items[0].item)" class="ml-2 text-sm font-bold text-rose-800">
+                今日有課
+              </span>
+            </summary>
+            <div
+              v-for="({ reg, item, showOrderPayment }, index) in group.items"
+              :key="item.id"
+              :class="{ 'mt-3 border-t border-gray-200 pt-3': index > 0 }"
+            >
           <div class="font-medium text-gray-900">
             <div class="flex items-center justify-between gap-3">
               <span
+                v-if="selectedTab === 'single' || index > 0 || item.status === 'cancelled'"
                 class="min-w-0"
                 :class="item.status === 'cancelled' ? 'text-gray-400 line-through' : ''"
               >
@@ -421,7 +452,7 @@ onUnmounted(() => clearInterval(clock))
               :session-id="item.class_session_id"
             />
             <div
-              v-if="item.registration_type === 'full_term'"
+              v-if="item.registration_type === 'full_term' && index === 0"
               class="mt-2 text-xs font-normal leading-5"
             >
               <ul v-if="scheduledSessions(item.class_id).length" class="space-y-1 text-gray-600">
@@ -636,6 +667,8 @@ onUnmounted(() => clearInterval(clock))
               <p v-else class="text-sm text-red-600">付款資訊尚未設定，請聯絡老師。</p>
             </div>
           </template>
+            </div>
+          </component>
         </li>
       </ul>
     </template>
