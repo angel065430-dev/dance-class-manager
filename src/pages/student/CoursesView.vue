@@ -219,13 +219,33 @@ onMounted(loadClasses)
       <li
         v-for="cls in classes"
         :key="cls.id"
-        class="flex items-center justify-between rounded border border-gray-200 p-4"
+        class="rounded border border-gray-200 bg-white p-4"
       >
-        <div>
-          <p class="font-medium text-gray-900">
-            {{ cls.class_code ? `${cls.class_code}｜` : '' }}{{ cls.name }}
-          </p>
+        <details>
+          <summary class="cursor-pointer py-2 font-medium text-gray-900">
+            <span>{{ cls.class_code ? `${cls.class_code}｜` : '' }}{{ cls.name }}</span>
+            <span
+              v-if="selected.has(cls.id)"
+              class="ml-2 rounded bg-rose-50 px-2 py-1 text-xs font-bold text-rose-800"
+            >
+              已選取
+            </span>
+            <span class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-normal">
+              <span class="text-gray-600">
+                {{ formatWeekdays(cls.weekdays) }}
+                {{ cls.start_time.slice(0, 5) }}–{{ cls.end_time.slice(0, 5) }}
+              </span>
+              <span v-if="!cls.is_open_for_registration" class="font-medium text-amber-800">
+                期課報名已截止
+              </span>
+              <span v-else-if="cls.remaining_seats === 0" class="font-medium text-red-700">
+                已額滿
+              </span>
+              <span v-else class="font-medium text-green-800">開放報名</span>
+            </span>
+          </summary>
 
+          <div class="mt-2 border-t border-gray-200 pt-3">
           <p class="text-sm text-gray-500">
             {{ cls.venue_name }} ・ {{ cls.term_name }}
           </p>
@@ -242,31 +262,13 @@ onMounted(loadClasses)
             <span>{{ cls.venue_address }}</span>
           </a>
 
-          <p class="mt-1 text-sm text-gray-600">
-            {{ formatWeekdays(cls.weekdays) }}
-            {{ cls.start_time.slice(0, 5) }}–{{ cls.end_time.slice(0, 5) }}
-          </p>
-
           <p class="mt-1 text-sm font-medium text-gray-800">
             上課共 {{ scheduledSessions(cls.id).length }} 堂 ・
             整期 NT$ {{ cls.full_term_price }}
           </p>
 
-          <div
-            v-if="!cls.is_open_for_registration"
-            class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
-          >
-            <p class="text-sm font-bold text-amber-800">期課報名已截止</p>
-            <p class="mt-1 text-sm leading-6 text-amber-700">
-              單堂報名將於上課前視剩餘名額開放。
-            </p>
-          </div>
-
-          <p
-            v-else-if="cls.remaining_seats === 0"
-            class="mt-2 inline-block rounded bg-red-50 px-2 py-1 text-sm font-medium text-red-700"
-          >
-            已額滿
+          <p v-if="!cls.is_open_for_registration" class="mt-2 text-sm text-amber-800">
+            單堂報名將於上課前視剩餘名額開放。
           </p>
 
           <p
@@ -310,19 +312,17 @@ onMounted(loadClasses)
           >
             期課剩餘名額：{{ cls.remaining_seats ?? '—' }}（僅供參考）
           </p>
-        </div>
-
-        <label
-          v-if="isLoggedIn && !isAdmin"
-          class="flex items-center gap-2"
-        >
-          <input
-            type="checkbox"
-            :checked="selected.has(cls.id)"
-            :disabled="!canRegisterFullTerm(cls)"
-            @change="toggleSelect(cls.id)"
-          />
-        </label>
+            <label v-if="isLoggedIn && !isAdmin" class="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                :checked="selected.has(cls.id)"
+                :disabled="!canRegisterFullTerm(cls)"
+                @change="toggleSelect(cls.id)"
+              />
+              勾選報名
+            </label>
+          </div>
+        </details>
       </li>
     </ul>
 
