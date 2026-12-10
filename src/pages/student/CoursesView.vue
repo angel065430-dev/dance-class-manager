@@ -308,7 +308,7 @@ onMounted(loadClasses)
                 : 'text-gray-500'
             "
           >
-            剩餘名額：{{ cls.remaining_seats ?? '—' }}（僅供參考）
+            期課剩餘名額：{{ cls.remaining_seats ?? '—' }}（僅供參考）
           </p>
         </div>
 
@@ -436,7 +436,7 @@ onMounted(loadClasses)
             {{ option.venue_name }}・{{ new Date(option.start_at).toLocaleString('zh-TW') }}
           </p>
           <p class="mt-1 text-sm text-gray-600">
-            NT$ {{ option.price }}・剩餘 {{ option.remaining_seats }} 席
+            NT$ {{ option.price }}・本堂剩餘 {{ option.remaining_seats }} 席
           </p>
           <button
             type="button"

@@ -47,6 +47,7 @@ const busy = ref(false)
 const feedback = ref('')
 const error = ref('')
 const pendingLeave = ref<LeaveSession | null>(null)
+const leaveAction = ref<'submit' | 'withdraw'>('submit')
 const leaveDialog = ref<HTMLDialogElement | null>(null)
 const requestKeys = new Map<string, string>()
 const leaveRequestKeys = new Map<string, string>()
@@ -104,7 +105,9 @@ async function run(action: () => Promise<string>) {
   }
 }
 
-async function reviewLeave(session: LeaveSession) {
+async function reviewLeave(session: LeaveSession, action: 'submit' | 'withdraw' = 'submit') {
+  if (busy.value || (action === 'withdraw' && (session.grant_id === null || session.granted_points === null))) return
+  leaveAction.value = action
   pendingLeave.value = session
   await nextTick()
   leaveDialog.value?.showModal()
@@ -119,6 +122,7 @@ function confirmLeave() {
   const session = pendingLeave.value
   if (!session || busy.value) return
   closeLeaveDialog()
+  if (leaveAction.value === 'withdraw') return withdrawLeave(session)
   return run(async () => {
     const key = leaveRequestKeys.get(session.session_id) ?? crypto.randomUUID()
     leaveRequestKeys.set(session.session_id, key)
@@ -129,7 +133,7 @@ function confirmLeave() {
 
 function withdrawLeave(session: LeaveSession) {
   const grantId = session.grant_id
-  if (grantId === null || !window.confirm('取消請假會收回這筆點數，並重新占用原堂次名額。確定取消？')) return
+  if (grantId === null) return
   return run(async () => {
     await withdrawSessionLeave(grantId)
     leaveRequestKeys.delete(session.session_id)
@@ -197,7 +201,7 @@ onMounted(refresh)
             </button>
             <p v-else class="text-gray-600">目前無法請假</p>
             <button v-if="session.can_withdraw" type="button" :disabled="busy"
-              class="min-h-11 rounded border border-gray-300 px-4 disabled:opacity-50" @click="withdrawLeave(session)">
+              class="min-h-11 rounded border border-gray-300 px-4 disabled:opacity-50" @click="reviewLeave(session, 'withdraw')">
               取消請假
             </button>
           </li>
@@ -288,26 +292,37 @@ onMounted(refresh)
       @cancel.prevent="closeLeaveDialog"
     >
       <form class="space-y-3" @submit.prevent="confirmLeave">
-        <h3 id="leave-confirm-title" class="text-lg font-bold">確認請假</h3>
-        <p class="font-medium">{{ pendingLeave.class_name }}</p>
+        <h3 id="leave-confirm-title" class="text-lg font-bold">
+          {{ leaveAction === 'withdraw' ? '確認取消請假' : '確認請假' }}
+        </h3>
+        <p class="font-medium">
+          {{ leaveAction === 'withdraw'
+            ? (classTitles[classIdsBySession[pendingLeave.session_id]] ?? pendingLeave.class_name)
+            : pendingLeave.class_name }}
+        </p>
         <p class="text-sm">
           上課時間 {{ formatTime(pendingLeave.start_at) }}
           <template v-if="sessionEndTimes[pendingLeave.session_id]">
             至 {{ formatTime(sessionEndTimes[pendingLeave.session_id]) }}
           </template>
         </p>
-        <p class="text-sm">請假截止 {{ formatTime(pendingLeave.cutoff) }}</p>
-        <p class="text-sm text-gray-600">請假生效後會釋出名額。截止前仍有空位且這筆點數可全數收回時，才可取消請假。</p>
+        <p v-if="leaveAction === 'withdraw'" class="rounded-lg bg-rose-50 p-3 text-sm font-bold text-rose-950">
+          取消後將收回 {{ pendingLeave.granted_points }} 點補課點數，並恢復你在原堂的座位。
+        </p>
+        <template v-else>
+          <p class="text-sm">請假截止 {{ formatTime(pendingLeave.cutoff) }}</p>
+          <p class="text-sm text-gray-600">請假生效後會釋出名額。截止前仍有空位且這筆點數可全數收回時，才可取消請假。</p>
+        </template>
         <div class="flex flex-wrap justify-end gap-2">
           <button
             type="button"
             class="min-h-11 rounded-lg border border-gray-300 px-4"
             @click="closeLeaveDialog"
           >
-            返回
+            {{ leaveAction === 'withdraw' ? '保留請假' : '返回' }}
           </button>
           <button type="submit" class="min-h-11 rounded-lg bg-rose-800 px-4 font-medium text-white">
-            確認請假
+            {{ leaveAction === 'withdraw' ? '確認取消請假' : '確認請假' }}
           </button>
         </div>
       </form>
