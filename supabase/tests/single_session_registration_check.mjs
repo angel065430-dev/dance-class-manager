@@ -156,8 +156,8 @@ console.log('PASS: on-site LINE Pay stays pending without a deadline until admin
 const boundaries = await checked(`
   WITH test_cases(action, cutoff, expected_before, expected_at, expected_after) AS (VALUES
     ('term_leave', interval '2 hours', true, false, false),
-    ('single_register', interval '2 hours', true, false, false),
-    ('single_on_site_cancel', interval '2 hours', true, false, false),
+    ('single_register', interval '90 minutes', true, false, false),
+    ('single_on_site_cancel', interval '90 minutes', true, false, false),
     ('makeup_reserve', interval '90 minutes', true, false, false),
     ('makeup_cancel', interval '90 minutes', true, false, false)
   ), session_time AS (SELECT timestamptz '2030-01-01 20:00:00+08' AS starts)
@@ -165,15 +165,15 @@ const boundaries = await checked(`
     public.fn_session_action_before_cutoff(action, starts, starts - cutoff - interval '1 microsecond') = expected_before
     AND public.fn_session_action_before_cutoff(action, starts, starts - cutoff) = expected_at
     AND public.fn_session_action_before_cutoff(action, starts, starts - cutoff + interval '1 microsecond') = expected_after
-    AND public.fn_single_session_payment_window(starts, starts - interval '18 hours 1 microsecond') = 'bank_transfer'
-    AND public.fn_single_session_payment_window(starts, starts - interval '18 hours') = 'bank_transfer'
-    AND public.fn_single_session_payment_window(starts, starts - interval '18 hours' + interval '1 microsecond') = 'on_site'
-    AND public.fn_single_session_payment_window(starts, starts - interval '2 hours 1 microsecond') = 'on_site'
-    AND public.fn_single_session_payment_window(starts, starts - interval '2 hours') = 'closed'
-    AND public.fn_single_session_payment_window(starts, starts - interval '2 hours' + interval '1 microsecond') = 'closed'
+    AND public.fn_single_session_payment_window(starts, starts - interval '36 hours 1 microsecond') = 'bank_transfer'
+    AND public.fn_single_session_payment_window(starts, starts - interval '36 hours') = 'on_site'
+    AND public.fn_single_session_payment_window(starts, starts - interval '36 hours' + interval '1 microsecond') = 'on_site'
+    AND public.fn_single_session_payment_window(starts, starts - interval '90 minutes 1 microsecond') = 'on_site'
+    AND public.fn_single_session_payment_window(starts, starts - interval '90 minutes') = 'closed'
+    AND public.fn_single_session_payment_window(starts, starts - interval '90 minutes' + interval '1 microsecond') = 'closed'
   ) FROM test_cases CROSS JOIN session_time;`)
-assert(boundaries === 't', 'Unexpected 18-hour, 2-hour or 90-minute boundary')
-console.log('PASS: 18-hour, 2-hour and 90-minute rules at equality and ±1 microsecond')
+assert(boundaries === 't', 'Unexpected 36-hour, 2-hour or 90-minute boundary')
+console.log('PASS: 36-hour, 2-hour and 90-minute rules at equality and ±1 microsecond')
 
 expectError(await query(asStudent(makeup, submit(secondSession, 'bank_transfer', 'disabled-transfer'))),
   'single_session_bank_transfer_disabled')
@@ -185,14 +185,14 @@ assert(await checked(`SELECT public.fn_session_remaining_seats('${secondSession}
   'A blocked payment option occupied a seat')
 console.log('PASS: transfer and early on-site RPC requests leave the seat available')
 
-const moveToCutoff = `UPDATE public.class_sessions SET start_at = clock_timestamp() + interval '2 hours',
+const moveToCutoff = `UPDATE public.class_sessions SET start_at = clock_timestamp() + interval '90 minutes',
   end_at = clock_timestamp() + interval '3 hours' WHERE id = '${secondSession}';`
 await race(`SELECT public.fn_lock_session_capacity_class('${classId}'); ${moveToCutoff}`,
   asStudent(makeup, submit(secondSession, 'cash_on_site', 'closed-while-waiting')),
   (result) => expectError(result, 'single_session_registration_closed'))
 assert(await checked(`SELECT public.fn_session_remaining_seats('${secondSession}');`) === '1',
   'A request at the cutoff occupied a seat')
-console.log('PASS: waiting RPC rechecks the 2-hour cutoff after locking')
+console.log('PASS: waiting RPC rechecks the 90-minute cutoff after locking')
 
 const reopen = `UPDATE public.class_sessions SET start_at = clock_timestamp() + interval '17 hours',
   end_at = clock_timestamp() + interval '18 hours' WHERE id = '${secondSession}';`
@@ -201,7 +201,7 @@ await race(`SELECT public.fn_lock_session_capacity_class('${classId}'); ${reopen
   (result) => expectError(result, 'single_session_payment_method_not_available'))
 expectError(await query(asStudent(single, submit(secondSession, 'line_pay', 'online-line-pay'))),
   'invalid_single_session_request')
-console.log('PASS: waiting RPC rechecks the 18-hour payment window after locking')
+console.log('PASS: waiting RPC rechecks the 36-hour payment window after locking')
 
 const onSiteLinePay = submit(secondSession, 'line_pay_on_site', 'onsite-line-pay')
 await race(asStudent(single, onSiteLinePay),
@@ -247,7 +247,7 @@ assert(await checked(`SELECT public.fn_session_remaining_seats('${cancelSession}
 expectError(await query(asStudent(makeup,
   `SELECT public.rpc_cancel_my_single_session_registration('${cancelled.registration_id}');`)),
   'single_session_already_cancelled')
-console.log('PASS: student cancellation before two hours releases the shared seat exactly once')
+console.log('PASS: student cancellation before the 90-minute cutoff releases the shared seat exactly once')
 
 for (const [index, session] of [noShowOne, noShowTwo].entries()) {
   const booking = JSON.parse(await checked(asStudent(makeup,
