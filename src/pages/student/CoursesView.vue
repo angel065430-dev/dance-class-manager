@@ -7,7 +7,7 @@
  * 失敗時不建立任何資料，可直接調整勾選後重新送出（重新送出一律使用
  * 新產生的 idempotency key）。
  */
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 import { fetchOpenClasses } from '@/services/classes'
@@ -31,6 +31,15 @@ const { isLoggedIn, isAdmin } = useAuth()
 const router = useRouter()
 
 const classes = ref<ClassWithAvailability[]>([])
+const hasBookableFullTerm = computed(() => classes.value.some(canRegisterFullTerm))
+const fullTermGroups = computed(() => [
+  {
+    closed: false,
+    classes: classes.value.filter((cls) => cls.is_open_for_registration)
+      .sort((a, b) => Number(canRegisterFullTerm(b)) - Number(canRegisterFullTerm(a))),
+  },
+  { closed: true, classes: classes.value.filter((cls) => !cls.is_open_for_registration) },
+])
 const sessionsByClass = ref<Record<string, PublicClassSession[]>>({})
 const selected = ref<Set<string>>(new Set())
 const loading = ref(true)
@@ -212,12 +221,24 @@ onMounted(loadClasses)
       {{ loadError }}
     </p>
 
-    <ul
-      v-if="!loading && classes.length > 0"
-      class="mt-4 space-y-3"
-    >
+    <p v-if="!loading && !loadError && !hasBookableFullTerm" class="mt-4 text-sm text-gray-500">
+      目前沒有開放報名的期課
+    </p>
+
+    <template v-if="!loading">
+      <template v-for="group in fullTermGroups" :key="String(group.closed)">
+        <component
+          :is="group.closed ? 'details' : 'div'"
+          v-if="group.classes.length"
+          class="mt-4"
+          :class="{ 'rounded border border-gray-200 bg-white p-4': group.closed }"
+        >
+          <summary v-if="group.closed" class="cursor-pointer py-2 font-medium text-gray-900">
+            已截止期課
+          </summary>
+          <ul class="space-y-3" :class="{ 'mt-2': group.closed }">
       <li
-        v-for="cls in classes"
+        v-for="cls in group.classes"
         :key="cls.id"
         class="rounded border border-gray-200 bg-white p-4"
       >
@@ -324,14 +345,10 @@ onMounted(loadClasses)
           </div>
         </details>
       </li>
-    </ul>
-
-    <p
-      v-if="!loading && classes.length === 0 && !loadError"
-      class="mt-4 text-sm text-gray-500"
-    >
-      目前沒有可顯示的課程。
-    </p>
+          </ul>
+        </component>
+      </template>
+    </template>
 
     <div
       v-if="isLoggedIn && !isAdmin && classes.length > 0"
