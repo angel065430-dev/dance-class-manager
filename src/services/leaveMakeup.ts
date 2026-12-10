@@ -27,6 +27,7 @@ export interface LeaveMakeupScope {
   venue_name: string
   term_name: string
   available_points: number
+  makeup_booking_enabled: boolean
   leaves: LeaveSession[]
   candidates: MakeupSession[]
   bookings: MakeupBooking[]

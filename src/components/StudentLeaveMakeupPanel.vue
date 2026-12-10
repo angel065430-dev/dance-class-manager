@@ -36,6 +36,7 @@ const bookingLabels = { reserved: '已預約', cancelled: '已取消', used: '�
 const actionErrors: Record<string, string> = {
   term_leave_closed: '已過請假截止時間。',
   makeup_reservation_closed: '已過補課預約截止時間。',
+  makeup_booking_disabled: '此教室尚未開放補課預約。',
   makeup_cancellation_closed: '已過補課取消截止時間。',
   session_capacity_full: '這堂課剛好額滿，未扣點。',
   insufficient_makeup_points: '同場地、同一期的可用點數不足。',
@@ -196,7 +197,7 @@ onMounted(refresh)
           </ul>
         </section>
 
-        <section>
+        <section v-if="scope.makeup_booking_enabled">
           <h4 class="py-2 font-medium">可預約堂次</h4>
           <p v-if="!scope.candidates.length" class="py-2 text-sm text-gray-600">
             目前沒有可選的堂次。
@@ -229,6 +230,7 @@ onMounted(refresh)
             </li>
           </ul>
         </section>
+        <p v-else class="text-sm text-gray-600">此教室尚未開放補課預約。</p>
       </template>
     </article>
     <dialog

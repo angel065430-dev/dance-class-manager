@@ -129,16 +129,29 @@ await checked(`
 `)
 await checked(student(b, `SELECT public.rpc_submit_full_term_registrations(ARRAY['${cls(1)}'::uuid], 'makeup-test-b');`))
 
-error(await query(reserve(a, 4, 1)), 'insufficient_makeup_points')
+error(await query(reserve(a, 4, 1)), 'makeup_booking_disabled')
 const grant1 = JSON.parse(await checked(leave(a, 1)))
 assert(grant1.points === 1 && JSON.parse(await checked(leave(a, 1))).grant_id === grant1.grant_id, 'Leave replay changed grant')
 assert(await checked(`SELECT public.fn_session_remaining_seats('${session(1)}');`) === '1', 'Leave did not release the seat')
+const readScopes = () => checked(student(a, 'SELECT public.rpc_get_my_fuhe_leave_makeup();'))
+const leaveOnly = JSON.parse(await readScopes())[0]
+assert(leaveOnly.available_points === 1 && leaveOnly.leaves.length > 0
+  && leaveOnly.makeup_booking_enabled === false && leaveOnly.candidates.length === 0,
+  'Leave-only venue exposed candidates or hid the leave grant')
+error(await query(reserve(a, 6, 1)), 'makeup_booking_disabled')
+assert(await checked(`SELECT public.fn_session_remaining_seats('${session(6)}')
+  FROM public.leave_point_grants WHERE id = ${grant1.grant_id} AND remaining_units = 2;`) === '1',
+  'Denied booking took the seat or points')
+await checked(`UPDATE public.venues SET makeup_booking_enabled = true WHERE id = '${venue}';`)
+assert(JSON.parse(await readScopes())[0].candidates.length > 0, 'Makeup opt-in did not expose eligible candidates')
+error(await query(reserve(a, 4, 1)), 'insufficient_makeup_points')
+console.log('PASS: leave-only mode releases a seat and grants once while list and reservation stay closed')
 const grant2 = JSON.parse(await checked(leave(a, 2)))
 error(await query(reserve(a, 5, 1)), 'insufficient_makeup_points')
 const isolatedVenue = '20000000-0000-0000-0000-000000000002'
 await checked(`
-  INSERT INTO public.venues (id, name, address, business_mode, is_active, is_public, leave_makeup_enabled)
-  VALUES ('${isolatedVenue}', 'Other venue', 'Local fixture', 'self_operated', true, true, true);
+  INSERT INTO public.venues (id, name, address, business_mode, is_active, is_public, leave_makeup_enabled, makeup_booking_enabled)
+  VALUES ('${isolatedVenue}', 'Other venue', 'Local fixture', 'self_operated', true, true, true, true);
   INSERT INTO public.terms (id, venue_id, name, start_date, end_date)
   VALUES ('${term(3)}', '${isolatedVenue}', 'Other venue term', current_date, current_date + 40);
   INSERT INTO public.classes (id, venue_id, term_id, name, weekdays, start_time, end_time, capacity,
