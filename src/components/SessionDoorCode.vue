@@ -2,7 +2,7 @@
 import { onScopeDispose, ref, watch } from 'vue'
 import { supabase } from '@/lib/supabaseClient'
 
-const props = defineProps<{ sessionId: string }>()
+const props = defineProps<{ sessionId: string; beforeWindow?: boolean }>()
 const busy = ref(false)
 const code = ref('')
 const message = ref('')
@@ -72,7 +72,9 @@ async function reveal() {
       <p>輕觸門鎖面板，輸入密碼即可開門。</p>
       <p>一樓大門與 B1 玻璃門使用同一組密碼。</p>
     </div>
+    <p v-if="beforeWindow" class="text-gray-600">開課前 2 小時可查看</p>
     <button
+      v-else
       type="button"
       class="min-h-11 rounded-lg border border-rose-300 bg-white px-3 font-medium text-rose-900 disabled:opacity-50"
       :disabled="busy"

@@ -2,7 +2,7 @@
 import StudentLeaveMakeupPanel from '@/components/StudentLeaveMakeupPanel.vue'
 import SessionDoorCode from '@/components/SessionDoorCode.vue'
 import { supabase } from '@/lib/supabaseClient'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   cancelMySingleSessionRegistration,
@@ -21,6 +21,31 @@ const router = useRouter()
 const registrations = ref<RegistrationWithClass[]>([])
 const doorCodeVenueIds = ref<string[]>([])
 const sessionsByClass = ref<Record<string, PublicClassSession[]>>({})
+const leaveSessionIds = ref(new Set<string>())
+const now = ref(Date.now())
+let clock: ReturnType<typeof setInterval>
+const taipeiDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', dateStyle: 'short' })
+const taipeiDateTime = new Intl.DateTimeFormat('zh-TW', {
+  timeZone: 'Asia/Taipei',
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  hourCycle: 'h23',
+})
+const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
+  timeZone: 'Asia/Taipei',
+  timeStyle: 'short',
+  hourCycle: 'h23',
+})
+const classTitle = (item: RegistrationWithClass) =>
+  item.class_code ? `${item.class_code}｜${item.class_name}` : item.class_name
+const classTitles = computed(() =>
+  Object.fromEntries(registrations.value.map((item) => [item.class_id, classTitle(item)])),
+)
+const classIdsBySession = computed(() =>
+  Object.fromEntries(
+    Object.values(sessionsByClass.value).flat().map((session) => [session.id, session.class_id]),
+  ),
+)
 const sessionEndTimes = computed(() =>
   Object.fromEntries(
     Object.values(sessionsByClass.value)
@@ -117,8 +142,27 @@ function formatSessionDate(date: string) {
 }
 
 function scheduledSessions(classId: string) {
-  return (sessionsByClass.value[classId] ?? []).filter((session) => session.status === 'scheduled')
+  return (sessionsByClass.value[classId] ?? [])
+    .filter((session) => session.status === 'scheduled' && Date.parse(session.start_at) >= now.value)
+    .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))
 }
+
+const termDoorSessions = computed(() => {
+  const today = taipeiDate.format(now.value)
+  const byClass: Partial<Record<string, PublicClassSession>> = {}
+  for (const [classId, sessions] of Object.entries(sessionsByClass.value)) {
+    byClass[classId] = sessions
+      .filter(
+        (session) =>
+          session.status === 'scheduled' &&
+          Date.parse(session.end_at) > now.value &&
+          taipeiDate.format(new Date(session.start_at)) === today &&
+          !leaveSessionIds.value.has(session.id),
+      )
+      .sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))[0]
+  }
+  return byClass
+})
 
 function cancelledSessions(classId: string) {
   return (sessionsByClass.value[classId] ?? []).filter((session) => session.status === 'cancelled')
@@ -265,6 +309,7 @@ async function loadDoorCodeVenues() {
 }
 
 onMounted(async () => {
+  clock = setInterval(() => { now.value = Date.now() }, 1000)
   void loadDoorCodeVenues()
   if (showRegistrationSuccess.value) {
     const query = { ...route.query }
@@ -274,6 +319,7 @@ onMounted(async () => {
 
   await loadData()
 })
+onUnmounted(() => clearInterval(clock))
 </script>
 
 <template>
@@ -312,6 +358,9 @@ onMounted(async () => {
       :mode="selectedTab === 'leave' || selectedTab === 'makeup' ? selectedTab : null"
       :door-code-venue-ids="doorCodeVenueIds"
       :session-end-times="sessionEndTimes"
+      :class-titles="classTitles"
+      :class-ids-by-session="classIdsBySession"
+      @leave-sessions="leaveSessionIds = new Set($event)"
     />
 
     <template v-if="selectedTab === 'term' || selectedTab === 'single'">
@@ -332,7 +381,7 @@ onMounted(async () => {
                 class="min-w-0"
                 :class="item.status === 'cancelled' ? 'text-gray-400 line-through' : ''"
               >
-                {{ item.class_code ? `${item.class_code}｜` : '' }}{{ item.class_name }}
+                {{ classTitle(item) }}
                 <span v-if="item.status === 'cancelled'" class="text-xs no-underline">
                   （已取消）
                 </span>
@@ -375,33 +424,23 @@ onMounted(async () => {
               v-if="item.registration_type === 'full_term'"
               class="mt-2 text-xs font-normal leading-5"
             >
-              <ul
-                v-if="item.status === 'active' && doorCodeVenueIds.includes(item.venue_id)"
-                class="space-y-2"
-              >
+              <ul v-if="scheduledSessions(item.class_id).length" class="space-y-1 text-gray-600">
                 <li
                   v-for="session in scheduledSessions(item.class_id)"
                   :key="session.id"
-                  class="rounded border border-gray-100 p-2"
                 >
-                  <p>
-                    {{
-                      new Date(session.start_at).toLocaleString('zh-TW', {
-                        timeZone: 'Asia/Taipei',
-                      })
-                    }}
-                  </p>
-                  <SessionDoorCode :session-id="session.id" />
+                  {{ taipeiDateTime.format(new Date(session.start_at)) }}–{{ taipeiTime.format(new Date(session.end_at)) }}
                 </li>
               </ul>
-              <p v-else-if="scheduledSessions(item.class_id).length > 0" class="text-gray-600">
-                上課日期：
-                {{
-                  scheduledSessions(item.class_id)
-                    .map((session) => formatSessionDate(session.session_date))
-                    .join('、')
-                }}
-              </p>
+              <SessionDoorCode
+                v-if="
+                  item.status === 'active' &&
+                  doorCodeVenueIds.includes(item.venue_id) &&
+                  termDoorSessions[item.class_id]
+                "
+                :session-id="termDoorSessions[item.class_id]!.id"
+                :before-window="now < Date.parse(termDoorSessions[item.class_id]!.start_at) - 2 * 60 * 60 * 1000"
+              />
 
               <p v-if="cancelledSessions(item.class_id).length > 0" class="mt-1 text-red-600">
                 停課日期：

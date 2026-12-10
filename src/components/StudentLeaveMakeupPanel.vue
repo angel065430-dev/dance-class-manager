@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import SessionDoorCode from '@/components/SessionDoorCode.vue'
 import {
   cancelSessionMakeup,
@@ -13,13 +13,36 @@ import {
   type MakeupSession,
 } from '@/services/leaveMakeup'
 
-defineProps<{
+const props = defineProps<{
   mode: 'leave' | 'makeup' | null
   doorCodeVenueIds: string[]
   sessionEndTimes: Record<string, string>
+  classTitles: Record<string, string>
+  classIdsBySession: Record<string, string>
 }>()
+const emit = defineEmits<{ leaveSessions: [sessionIds: string[]] }>()
 
 const scopes = ref<LeaveMakeupScope[]>([])
+const leaveGroups = computed(() => {
+  const groups = new Map<string, { title: string; sessions: LeaveSession[] }>()
+  for (const scope of scopes.value) {
+    for (const session of scope.leaves) {
+      // Keep the leave record visible even when its class is no longer public.
+      const classId = props.classIdsBySession[session.session_id]
+      const key = classId ?? session.session_id
+      const group = groups.get(key) ?? {
+        title: props.classTitles[classId] ?? session.class_name,
+        sessions: [],
+      }
+      group.sessions.push(session)
+      groups.set(key, group)
+    }
+  }
+  for (const group of groups.values()) {
+    group.sessions.sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))
+  }
+  return groups
+})
 const busy = ref(false)
 const feedback = ref('')
 const error = ref('')
@@ -56,6 +79,9 @@ function formatTime(value: string) {
 async function refresh() {
   try {
     scopes.value = await fetchMyLeaveMakeup()
+    emit('leaveSessions', scopes.value.flatMap((scope) =>
+      scope.leaves.filter((session) => session.granted_points !== null).map((session) => session.session_id),
+    ))
   } catch {
     error.value ||= '請假與補課資料載入失敗，請重新整理後再試。'
   }
@@ -140,27 +166,21 @@ onMounted(refresh)
     <p v-if="feedback" role="status" class="text-sm text-green-800">{{ feedback }}</p>
     <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
 
-    <p v-if="!scopes.length && !error" class="text-sm text-gray-600">目前沒有可顯示的堂次。</p>
-
-    <article
-      v-for="scope in scopes"
-      :key="`${scope.venue_id}:${scope.term_id}`"
-      class="space-y-3 rounded border border-gray-200 bg-white p-4"
-    >
-      <h3 class="font-semibold">{{ scope.venue_name }}・{{ scope.term_name }}</h3>
-      <p v-if="mode === 'makeup'" class="text-sm">
-        本場地可用點數 <strong>{{ scope.available_points }} 點</strong>
-      </p>
-
-      <details v-if="mode === 'leave' && scope.leaves.length" open>
-        <summary class="cursor-pointer py-2 font-medium">期課堂次請假</summary>
+    <template v-if="mode === 'leave'">
+      <p v-if="!leaveGroups.size && !error" class="text-sm text-gray-600">目前沒有請假堂次。</p>
+      <details
+        v-for="[classId, group] in leaveGroups"
+        :key="classId"
+        class="rounded border border-gray-200 bg-white p-4"
+      >
+        <summary class="cursor-pointer py-2 font-medium">{{ group.title }}</summary>
         <ul class="divide-y divide-gray-200">
           <li
-            v-for="session in scope.leaves"
+            v-for="session in group.sessions"
             :key="session.session_id"
             class="space-y-1 py-3 text-sm"
           >
-            <p class="font-medium">{{ session.class_name }}・{{ formatTime(session.start_at) }}</p>
+            <p class="font-medium">{{ formatTime(session.start_at) }}</p>
             <p class="text-gray-600">請假截止 {{ formatTime(session.cutoff) }}</p>
             <p v-if="session.granted_points !== null" class="text-green-800">
               已請假，取得 {{ session.granted_points }} 點
@@ -184,10 +204,16 @@ onMounted(refresh)
         </ul>
       </details>
 
-      <p v-if="mode === 'leave' && !scope.leaves.length" class="text-sm text-gray-600">
-        目前沒有請假堂次。
-      </p>
-      <template v-if="mode === 'makeup'">
+    </template>
+    <template v-else>
+      <p v-if="!scopes.length && !error" class="text-sm text-gray-600">目前沒有可顯示的堂次。</p>
+      <article
+        v-for="scope in scopes"
+        :key="`${scope.venue_id}:${scope.term_id}`"
+        class="space-y-3 rounded border border-gray-200 bg-white p-4"
+      >
+        <h3 class="font-semibold">{{ scope.venue_name }}・{{ scope.term_name }}</h3>
+        <p class="text-sm">本場地可用點數 <strong>{{ scope.available_points }} 點</strong></p>
         <section>
           <h4 class="py-2 font-medium">我的補課</h4>
           <p v-if="!scope.bookings.length" class="text-sm text-gray-600">目前沒有補課紀錄。</p>
@@ -252,8 +278,8 @@ onMounted(refresh)
           </ul>
         </section>
         <p v-else class="text-sm text-gray-600">此教室尚未開放補課預約。</p>
-      </template>
-    </article>
+      </article>
+    </template>
     <dialog
       v-if="pendingLeave"
       ref="leaveDialog"
