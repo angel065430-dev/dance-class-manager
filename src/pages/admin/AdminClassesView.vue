@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import AdminClassSessionsPanel from '@/components/AdminClassSessionsPanel.vue'
+import AdminDailySessionAttendance from '@/components/AdminDailySessionAttendance.vue'
 import {
   createAdminClass,
   fetchAdminClasses,
@@ -698,6 +699,8 @@ onMounted(async () => {
         </button>
       </div>
     </div>
+
+    <AdminDailySessionAttendance />
 
     <AdminClassSessionsPanel
       v-if="managingSessionsClass"

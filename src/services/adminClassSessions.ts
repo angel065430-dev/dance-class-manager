@@ -37,6 +37,25 @@ export interface AdminSessionRoster {
   single: RosterStudent[]
 }
 
+export interface AdminSessionAttendance extends Omit<
+  AdminSessionRoster,
+  'term_attendees' | 'leaves' | 'makeup' | 'single'
+> {
+  term_count: number
+  leave_count: number
+  makeup_count: number
+  single_count: number
+  on_site_pending_count: number
+}
+
+export async function fetchAdminDailyAttendance(date: string): Promise<AdminSessionAttendance[]> {
+  const { data, error } = await supabase.rpc('rpc_admin_get_daily_session_attendance', {
+    p_date: date,
+  })
+  if (error) throw error
+  return data as AdminSessionAttendance[]
+}
+
 export async function fetchAdminSessionRoster(sessionId: string): Promise<AdminSessionRoster> {
   const { data, error } = await supabase.rpc('rpc_admin_get_session_roster', {
     p_session_id: sessionId,
