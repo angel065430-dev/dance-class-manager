@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from 'vue'
 import AdminDailyDoorCode from '@/components/AdminDailyDoorCode.vue'
 import AdminSessionRosterDialog from '@/components/AdminSessionRosterDialog.vue'
+import AdminSessionPostponementDialog from '@/components/AdminSessionPostponementDialog.vue'
 import {
   fetchAdminClassSessions,
   generateAdminClassSessions,
@@ -28,6 +29,7 @@ const errorMessage = ref('')
 const successMessage = ref('')
 const editingSessionId = ref<string | null>(null)
 const rosterSessionId = ref<string | null>(null)
+const postponingSession = ref<AdminClassSession | null>(null)
 const editStart = ref('')
 const editEnd = ref('')
 
@@ -59,6 +61,12 @@ function editTime(session: AdminClassSession) {
   editEnd.value = formatTime(session.end_at)
   errorMessage.value = ''
   successMessage.value = ''
+}
+
+function onPostponementSaved(updated: AdminClassSession) {
+  sessions.value = sessions.value.map((session) => session.id === updated.id ? updated : session)
+    .sort((a, b) => a.session_date.localeCompare(b.session_date))
+  successMessage.value = updated.postponement_pending ? '已標為停課・順延日期待定。' : '已更新順延日期。'
 }
 
 async function saveTime(session: AdminClassSession) {
@@ -138,6 +146,7 @@ watch(
   () => {
     editingSessionId.value = null
     rosterSessionId.value = null
+    postponingSession.value = null
     void loadSessions()
   },
 )
@@ -211,6 +220,9 @@ onMounted(() => {
               :class="session.status === 'cancelled' ? 'line-through' : 'text-gray-900'"
             >
               {{ formatDate(session.session_date) }}
+              <p v-if="session.original_session_date && session.original_session_date !== session.session_date" class="text-xs text-gray-600">
+                原 {{ formatDate(session.original_session_date) }}
+              </p>
             </td>
 
             <td class="py-3 pr-4">
@@ -240,11 +252,19 @@ onMounted(() => {
                 正常上課
               </span>
               <span v-else class="font-medium text-red-600">
-                停課
+                {{ session.postponement_pending ? '停課・順延日期待定' : '停課' }}
               </span>
             </td>
 
             <td class="py-3 pr-4">
+              <button
+                v-if="session.status === 'scheduled' || session.postponement_pending"
+                type="button"
+                class="mb-1 mr-2 min-h-11 whitespace-nowrap rounded border border-gray-300 px-3 text-xs font-medium text-gray-900"
+                @click="postponingSession = session"
+              >
+                {{ session.postponement_pending ? '選定順延日期' : '停課／順延' }}
+              </button>
               <button
                 type="button"
                 class="mb-1 mr-2 min-h-11 whitespace-nowrap rounded border border-gray-300 px-3 text-xs font-medium text-gray-900"
@@ -272,7 +292,7 @@ onMounted(() => {
               </button>
 
               <button
-                v-else
+                v-else-if="!session.postponement_pending"
                 type="button"
                 :disabled="updatingSessionId === session.id"
                 class="rounded border border-green-300 px-3 py-1 text-xs font-medium text-green-700 disabled:opacity-50"
@@ -294,6 +314,14 @@ onMounted(() => {
       :key="rosterSessionId"
       :session-id="rosterSessionId"
       @close="rosterSessionId = null"
+    />
+    <AdminSessionPostponementDialog
+      v-if="postponingSession"
+      :key="postponingSession.id"
+      :session="postponingSession"
+      :class-name="className"
+      @saved="onPostponementSaved"
+      @close="postponingSession = null"
     />
   </div>
 </template>

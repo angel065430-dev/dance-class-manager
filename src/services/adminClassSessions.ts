@@ -9,10 +9,41 @@ export interface AdminClassSession {
   start_at: string
   end_at: string
   status: ClassSessionStatus
+  original_session_date: string | null
+  postponement_pending: boolean
   base_makeup_capacity: number
   notes: string | null
   created_at: string
   updated_at: string
+}
+
+export interface SessionPostponementImpact {
+  leave_count: number
+  makeup_count: number
+  single_count: number
+}
+
+export async function fetchSessionPostponementImpact(sessionId: string) {
+  const { data, error } = await supabase.rpc('rpc_admin_get_session_postponement_impact', {
+    p_session_id: sessionId,
+  })
+  if (error) throw error
+  return data as SessionPostponementImpact
+}
+
+export async function postponeSession(
+  session: AdminClassSession,
+  schedule?: { date: string; start: string; end: string },
+) {
+  const { data, error } = await supabase.rpc('rpc_admin_postpone_session', {
+    p_session_id: session.id,
+    p_updated_at: session.updated_at,
+    ...(schedule && { p_date: schedule.date, p_start: schedule.start, p_end: schedule.end }),
+  })
+  if (error) throw error
+  const updated = Array.isArray(data) ? data[0] : data
+  if (!updated || updated.id !== session.id) throw new Error('session_changed')
+  return updated as AdminClassSession
 }
 
 interface RosterStudent {
@@ -70,7 +101,7 @@ export async function fetchAdminClassSessions(
   const { data, error } = await supabase
     .from('class_sessions')
     .select(
-      'id,class_id,session_date,start_at,end_at,status,base_makeup_capacity,notes,created_at,updated_at',
+      'id,class_id,session_date,start_at,end_at,status,original_session_date,postponement_pending,base_makeup_capacity,notes,created_at,updated_at',
     )
     .eq('class_id', classId)
     .order('session_date', { ascending: true })
@@ -105,7 +136,7 @@ export async function updateAdminClassSessionStatus(
     .update({ status })
     .eq('id', sessionId)
     .select(
-      'id,class_id,session_date,start_at,end_at,status,base_makeup_capacity,notes,created_at,updated_at',
+      'id,class_id,session_date,start_at,end_at,status,original_session_date,postponement_pending,base_makeup_capacity,notes,created_at,updated_at',
     )
     .single()
 
@@ -135,7 +166,7 @@ export async function updateAdminClassSessionTime(
     .eq('status', 'scheduled')
     .eq('updated_at', session.updated_at)
     .select(
-      'id,class_id,session_date,start_at,end_at,status,base_makeup_capacity,notes,created_at,updated_at',
+      'id,class_id,session_date,start_at,end_at,status,original_session_date,postponement_pending,base_makeup_capacity,notes,created_at,updated_at',
     )
     .maybeSingle()
 

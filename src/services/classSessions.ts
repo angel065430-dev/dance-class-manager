@@ -9,6 +9,8 @@ export interface PublicClassSession {
   start_at: string
   end_at: string
   status: PublicClassSessionStatus
+  original_session_date: string | null
+  postponement_pending: boolean
 }
 
 export async function fetchPublicClassSessions(
@@ -20,7 +22,7 @@ export async function fetchPublicClassSessions(
 
   const { data, error } = await supabase
     .from('class_sessions')
-    .select('id,class_id,session_date,start_at,end_at,status')
+    .select('id,class_id,session_date,start_at,end_at,status,original_session_date,postponement_pending')
     .in('class_id', classIds)
     .order('session_date', { ascending: true })
 

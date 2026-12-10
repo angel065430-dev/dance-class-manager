@@ -284,7 +284,7 @@ onMounted(loadClasses)
           </a>
 
           <p class="mt-1 text-sm font-medium text-gray-800">
-            上課共 {{ scheduledSessions(cls.id).length }} 堂 ・
+            上課共 {{ scheduledSessions(cls.id).length + cancelledSessions(cls.id).filter((session) => session.postponement_pending).length }} 堂 ・
             整期 NT$ {{ cls.full_term_price }}
           </p>
 
@@ -299,7 +299,9 @@ onMounted(loadClasses)
             上課日期：
             {{
               scheduledSessions(cls.id)
-                .map((session) => formatSessionDate(session.session_date))
+                .map((session) => session.original_session_date && session.original_session_date !== session.session_date
+                  ? `${formatSessionDate(session.original_session_date)} → ${formatSessionDate(session.session_date)}`
+                  : formatSessionDate(session.session_date))
                 .join('、')
             }}
           </p>
@@ -308,10 +310,9 @@ onMounted(loadClasses)
             v-if="cancelledSessions(cls.id).length > 0"
             class="mt-1 text-sm text-red-600"
           >
-            停課：
             {{
               cancelledSessions(cls.id)
-                .map((session) => formatSessionDate(session.session_date))
+                .map((session) => `${formatSessionDate(session.session_date)} ${session.postponement_pending ? '停課・順延日期待定' : '停課'}`)
                 .join('、')
             }}
           </p>

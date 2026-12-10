@@ -460,6 +460,9 @@ onUnmounted(() => clearInterval(clock))
                   v-for="session in scheduledSessions(item.class_id)"
                   :key="session.id"
                 >
+                  <template v-if="session.original_session_date && session.original_session_date !== session.session_date">
+                    {{ formatSessionDate(session.original_session_date) }} →
+                  </template>
                   {{ taipeiDateTime.format(new Date(session.start_at)) }}–{{ taipeiTime.format(new Date(session.end_at)) }}
                 </li>
               </ul>
@@ -474,10 +477,9 @@ onUnmounted(() => clearInterval(clock))
               />
 
               <p v-if="cancelledSessions(item.class_id).length > 0" class="mt-1 text-red-600">
-                停課日期：
                 {{
                   cancelledSessions(item.class_id)
-                    .map((session) => formatSessionDate(session.session_date))
+                    .map((session) => `${formatSessionDate(session.session_date)} ${session.postponement_pending ? '停課・順延日期待定' : '停課'}`)
                     .join('、')
                 }}
               </p>
