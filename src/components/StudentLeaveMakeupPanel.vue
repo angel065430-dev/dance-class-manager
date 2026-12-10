@@ -77,6 +77,26 @@ function formatTime(value: string) {
   return taipeiTime.format(new Date(value))
 }
 
+function groupMakeupSessions(sessions: MakeupSession[]) {
+  const groups = new Map<string, { title: string; sessions: MakeupSession[] }>()
+  for (const session of [...sessions].sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))) {
+    const key = session.class_id ?? props.classIdsBySession[session.session_id] ?? session.session_id
+    const title = session.class_code
+      ? `${session.class_code}｜${session.class_name}`
+      : (props.classTitles[key] ?? session.class_name)
+    const group = groups.get(key) ?? { title, sessions: [] }
+    group.sessions.push(session)
+    groups.set(key, group)
+  }
+  return groups
+}
+
+function makeupButtonLabel(session: MakeupSession, availablePoints: number) {
+  if (session.seats < 1) return '已額滿'
+  if (session.eligible_points >= session.points) return '預約補課'
+  return availablePoints >= session.points ? '此堂上課日超過點數有效期限' : '此堂有效點數不足'
+}
+
 async function refresh() {
   try {
     scopes.value = await fetchMyLeaveMakeup()
@@ -217,7 +237,14 @@ onMounted(refresh)
         class="space-y-3 rounded border border-gray-200 bg-white p-4"
       >
         <h3 class="font-semibold">{{ scope.venue_name }}・{{ scope.term_name }}</h3>
-        <p class="text-sm">本場地可用點數 <strong>{{ scope.available_points }} 點</strong></p>
+        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+          <p>本場地可用點數 <strong>{{ scope.available_points }} 點</strong></p>
+          <ul v-if="scope.point_expiries?.length" class="flex flex-wrap gap-x-3 text-gray-600">
+            <li v-for="batch in scope.point_expiries" :key="batch.expires_on ?? 'no-expiry'">
+              {{ batch.points }} 點・{{ batch.expires_on ? `到期日 ${batch.expires_on}（含）` : '無到期日' }}
+            </li>
+          </ul>
+        </div>
         <section>
           <h4 class="py-2 font-medium">我的補課</h4>
           <p v-if="!scope.bookings.length" class="text-sm text-gray-600">目前沒有補課紀錄。</p>
@@ -253,14 +280,20 @@ onMounted(refresh)
           <p v-if="!scope.candidates.length" class="py-2 text-sm text-gray-600">
             目前沒有可選的堂次。
           </p>
-          <ul v-else class="divide-y divide-gray-200">
+          <details
+            v-for="[classId, group] in groupMakeupSessions(scope.candidates)"
+            :key="classId"
+            class="mt-2 rounded border border-gray-200 bg-white px-4 py-2"
+          >
+            <summary class="cursor-pointer py-2 font-medium">{{ group.title }}</summary>
+            <ul class="divide-y divide-gray-200">
             <li
-              v-for="session in scope.candidates"
+              v-for="session in group.sessions"
               :key="session.session_id"
               class="space-y-1 py-3 text-sm"
             >
               <p class="font-medium">
-                {{ session.class_name }}・{{ formatTime(session.start_at) }}
+                {{ formatTime(session.start_at) }}
               </p>
               <p>需 {{ session.points }} 點・剩餘 {{ session.seats }} 席</p>
               <p class="text-gray-600">預約／取消截止 {{ formatTime(session.cutoff) }}</p>
@@ -270,16 +303,11 @@ onMounted(refresh)
                 class="min-h-11 rounded border border-gray-300 px-4 disabled:opacity-50"
                 @click="reserve(session)"
               >
-                {{
-                  session.seats < 1
-                    ? '已額滿'
-                    : session.eligible_points < session.points
-                      ? '此堂有效點數不足'
-                      : '預約補課'
-                }}
+                {{ makeupButtonLabel(session, scope.available_points) }}
               </button>
             </li>
-          </ul>
+            </ul>
+          </details>
         </section>
         <p v-else class="text-sm text-gray-600">此教室尚未開放補課預約。</p>
       </article>

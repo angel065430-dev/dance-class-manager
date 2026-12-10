@@ -15,6 +15,8 @@ export interface LeaveSession extends Session {
 }
 export interface MakeupSession extends Session {
   session_id: string
+  class_id: string
+  class_code: string | null
   points: number
   seats: number
   eligible_points: number
@@ -31,6 +33,7 @@ export interface LeaveMakeupScope {
   venue_name: string
   term_name: string
   available_points: number
+  point_expiries: { expires_on: string | null; points: number }[]
   makeup_booking_enabled: boolean
   leaves: LeaveSession[]
   candidates: MakeupSession[]
