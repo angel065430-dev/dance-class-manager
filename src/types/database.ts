@@ -61,6 +61,7 @@ export interface DanceClass {
   full_term_price: number
   single_session_price: number | null
   single_session_enabled?: boolean
+  makeup_point_units?: number | null
   default_base_makeup_capacity: number
   is_open_for_registration: boolean
   is_active: boolean

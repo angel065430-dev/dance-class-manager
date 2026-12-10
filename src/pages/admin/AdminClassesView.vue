@@ -48,6 +48,7 @@ const editClass = ref({
   full_term_price: 0,
   single_session_enabled: false,
   single_session_price: null as number | null,
+  makeup_points: null as number | string | null,
   is_open_for_registration: false,
   is_active: true,
 })
@@ -64,6 +65,7 @@ const newClass = ref({
   full_term_price: 0,
   single_session_enabled: false,
   single_session_price: null as number | null,
+  makeup_points: null as number | string | null,
   is_open_for_registration: false,
   is_active: true,
 })
@@ -128,6 +130,7 @@ function openEditForm(danceClass: DanceClass) {
     full_term_price: danceClass.full_term_price,
     single_session_enabled: danceClass.single_session_enabled ?? false,
     single_session_price: danceClass.single_session_price,
+    makeup_points: danceClass.makeup_point_units == null ? null : danceClass.makeup_point_units / 2,
     is_open_for_registration: danceClass.is_open_for_registration,
     is_active: danceClass.is_active,
   }
@@ -138,6 +141,15 @@ function closeEditForm() {
   saveErrorMessage.value = ''
 }
 
+
+function makeupUnits(value: number | string | null) {
+  if (value === null || value === '') return null
+  const units = Number(value) * 2
+  if (!Number.isInteger(units) || units <= 0 || units > 2147483647) {
+    throw new Error('每堂點數須大於 0，並以 0.5 點為單位。')
+  }
+  return units
+}
 
 async function saveNewClass() {
   saveErrorMessage.value = ''
@@ -184,6 +196,7 @@ async function saveNewClass() {
       business_mode: venue?.business_mode ?? 'self_operated',
       full_term_price: newClass.value.full_term_price,
       single_session_enabled: newClass.value.single_session_enabled,
+      makeup_point_units: makeupUnits(newClass.value.makeup_points),
       single_session_price: Number.isFinite(newClass.value.single_session_price) ? newClass.value.single_session_price : null,
       is_open_for_registration: newClass.value.is_open_for_registration,
       is_active: newClass.value.is_active,
@@ -246,6 +259,7 @@ async function saveEditedClass() {
       business_mode: venue?.business_mode ?? 'self_operated',
       full_term_price: editClass.value.full_term_price,
       single_session_enabled: editClass.value.single_session_enabled,
+      makeup_point_units: makeupUnits(editClass.value.makeup_points),
       single_session_price: Number.isFinite(editClass.value.single_session_price) ? editClass.value.single_session_price : null,
       is_open_for_registration: editClass.value.is_open_for_registration,
       is_active: editClass.value.is_active,
@@ -492,6 +506,11 @@ onMounted(async () => {
             min="0" step="0.01" :required="newClass.single_session_enabled"
             class="w-28 rounded border border-gray-300 px-2 py-1" />
         </label>
+        <label class="flex items-center gap-2">
+          每堂補課點數
+          <input v-model.number="newClass.makeup_points" type="number" min="0.5" step="0.5"
+            placeholder="依堂次時長" class="w-28 rounded border border-gray-300 px-2 py-1" />
+        </label>
 
         <label class="flex items-center gap-2">
           <input
@@ -648,6 +667,11 @@ onMounted(async () => {
           <input v-model.number="editClass.single_session_price" type="number"
             min="0" step="0.01" :required="editClass.single_session_enabled"
             class="w-28 rounded border border-gray-300 px-2 py-1" />
+        </label>
+        <label class="flex items-center gap-2">
+          每堂補課點數
+          <input v-model.number="editClass.makeup_points" type="number" min="0.5" step="0.5"
+            placeholder="依堂次時長" class="w-28 rounded border border-gray-300 px-2 py-1" />
         </label>
 
         <label class="flex items-center gap-2">

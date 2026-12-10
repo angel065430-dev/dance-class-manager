@@ -87,6 +87,7 @@ const makeup = '10000000-0000-0000-0000-000000000003'
 const secondSession = '50000000-0000-0000-0000-000000000002'
 const cancelledSession = '50000000-0000-0000-0000-000000000003'
 const admin = '10000000-0000-0000-0000-000000000004'
+const adminClaim = `SET "request.jwt.claim.sub" TO '${admin}';`
 
 function asStudent(student, sql) {
   return `SET ROLE authenticated; SET "request.jwt.claim.sub" TO '${student}'; ${sql}`
@@ -107,11 +108,12 @@ function assert(condition, message) {
 }
 
 await checked(`
+  INSERT INTO auth.users (id, email) VALUES ('${admin}', 'single-session-admin@example.test');
+  INSERT INTO public.user_roles (user_id, role) VALUES ('${admin}', 'admin');
+  ${adminClaim}
   UPDATE public.classes SET single_session_price = 500, is_open_for_registration = false WHERE id = '${classId}';
   UPDATE public.class_sessions SET start_at = now() + interval '6 hours',
-    end_at = now() + interval '7 hours' WHERE id = '${sessionId}';
-  INSERT INTO auth.users (id, email) VALUES ('${admin}', 'single-session-admin@example.test');
-  INSERT INTO public.user_roles (user_id, role) VALUES ('${admin}', 'admin');`)
+    end_at = now() + interval '7 hours' WHERE id = '${sessionId}';`)
 expectError(await query(asStudent(single, submit(sessionId, 'line_pay_on_site', 'disabled'))), 'single_session_not_open')
 await checked(`
   UPDATE public.venues SET single_session_registration_enabled = true
@@ -185,7 +187,7 @@ assert(await checked(`SELECT public.fn_session_remaining_seats('${secondSession}
   'A blocked payment option occupied a seat')
 console.log('PASS: transfer and early on-site RPC requests leave the seat available')
 
-const moveToCutoff = `UPDATE public.class_sessions SET start_at = clock_timestamp() + interval '90 minutes',
+const moveToCutoff = `${adminClaim} UPDATE public.class_sessions SET start_at = clock_timestamp() + interval '90 minutes',
   end_at = clock_timestamp() + interval '3 hours' WHERE id = '${secondSession}';`
 await race(`SELECT public.fn_lock_session_capacity_class('${classId}'); ${moveToCutoff}`,
   asStudent(makeup, submit(secondSession, 'cash_on_site', 'closed-while-waiting')),
@@ -194,7 +196,7 @@ assert(await checked(`SELECT public.fn_session_remaining_seats('${secondSession}
   'A request at the cutoff occupied a seat')
 console.log('PASS: waiting RPC rechecks the 90-minute cutoff after locking')
 
-const reopen = `UPDATE public.class_sessions SET start_at = clock_timestamp() + interval '17 hours',
+const reopen = `${adminClaim} UPDATE public.class_sessions SET start_at = clock_timestamp() + interval '17 hours',
   end_at = clock_timestamp() + interval '18 hours' WHERE id = '${secondSession}';`
 await race(`SELECT public.fn_lock_session_capacity_class('${classId}'); ${reopen}`,
   asStudent(makeup, submit(secondSession, 'bank_transfer', 'window-changed-while-waiting')),
@@ -252,7 +254,7 @@ console.log('PASS: student cancellation before the 90-minute cutoff releases the
 for (const [index, session] of [noShowOne, noShowTwo].entries()) {
   const booking = JSON.parse(await checked(asStudent(makeup,
     submit(session, 'line_pay_on_site', `no-show-${index + 1}`))))
-  await checked(`UPDATE public.class_sessions SET start_at = now() - interval '1 minute',
+  await checked(`${adminClaim} UPDATE public.class_sessions SET start_at = now() - interval '1 minute',
     end_at = now() + interval '59 minutes' WHERE id = '${session}';`)
   const count = await checked(asStudent(admin,
     `SELECT public.rpc_admin_confirm_single_session_no_show('${booking.registration_id}');`))

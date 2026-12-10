@@ -7,13 +7,17 @@ interface Session {
 }
 export interface LeaveSession extends Session {
   session_id: string
+  grant_id: number | null
+  expires_on: string | null
   granted_points: number | null
   can_leave: boolean
+  can_withdraw: boolean
 }
 export interface MakeupSession extends Session {
   session_id: string
   points: number
   seats: number
+  eligible_points: number
 }
 export interface MakeupBooking extends Session {
   class_session_id: string
@@ -39,12 +43,18 @@ export async function fetchMyLeaveMakeup(): Promise<LeaveMakeupScope[]> {
 }
 export async function submitSessionLeave(
   sessionId: string,
+  requestKey: string,
 ): Promise<{ grant_id: number; points: number }> {
   const { data, error } = await supabase.rpc('rpc_submit_term_session_leave', {
     p_session_id: sessionId,
+    p_request_key: requestKey,
   })
   if (error) throw error
   return data as { grant_id: number; points: number }
+}
+export async function withdrawSessionLeave(grantId: number): Promise<void> {
+  const { error } = await supabase.rpc('rpc_withdraw_term_session_leave', { p_grant_id: grantId })
+  if (error) throw error
 }
 export async function reserveSessionMakeup(sessionId: string, requestKey: string): Promise<void> {
   const { error } = await supabase.rpc('rpc_reserve_session_makeup', {

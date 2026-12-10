@@ -48,7 +48,7 @@ async function waitFor(condition, explanation) {
   throw new Error(explanation)
 }
 
-async function race(winnerSql, contenderSql, verifyContender) {
+async function race(winnerSql, contenderSql, verifyContender, beforeCommit = '') {
   const winner = connect('single-winner')
   let contender
   try {
@@ -64,7 +64,7 @@ async function race(winnerSql, contenderSql, verifyContender) {
         WHERE contender.application_name = 'single-contender'
           AND winner.application_name = 'single-winner'
       );`)) === 't', 'Second writer did not block behind the first connection')
-    winner.child.stdin.end('COMMIT;\n')
+    winner.child.stdin.end(`${beforeCommit} COMMIT;\n`)
     const committed = await winner.finished
     if (committed.code !== 0) throw new Error(committed.stderr)
     verifyContender(await contender)
@@ -82,6 +82,8 @@ await checked(`BEGIN; ${fixture} COMMIT;`)
 
 const a = '10000000-0000-0000-0000-000000000001'
 const b = '10000000-0000-0000-0000-000000000002'
+const admin = '10000000-0000-0000-0000-000000000003'
+const asAdmin = `SET "request.jwt.claim.sub" TO '${admin}';`
 const venue = '20000000-0000-0000-0000-000000000001'
 const term = (n) => `30000000-0000-0000-0000-00000000000${n}`
 const cls = (n) => `40000000-0000-0000-0000-00000000000${n}`
@@ -102,6 +104,8 @@ function error(result, expected) {
 }
 
 await checked(`
+  INSERT INTO public.user_roles (user_id, role) VALUES ('${admin}', 'admin') ON CONFLICT DO NOTHING;
+  ${asAdmin}
   UPDATE public.venues SET leave_makeup_enabled = true WHERE id = '${venue}';
   INSERT INTO public.terms (id, venue_id, name, start_date, end_date)
     VALUES ('${term(2)}', '${venue}', 'Other term', current_date, current_date + 40);
@@ -130,7 +134,8 @@ await checked(`
 await checked(student(b, `SELECT public.rpc_submit_full_term_registrations(ARRAY['${cls(1)}'::uuid], 'makeup-test-b');`))
 
 error(await query(reserve(a, 4, 1)), 'makeup_booking_disabled')
-const grant1 = JSON.parse(await checked(leave(a, 1)))
+const initialLeave = student(a, `SELECT public.rpc_submit_term_session_leave('${session(1)}', '${key(7)}');`)
+const grant1 = JSON.parse(await checked(initialLeave))
 assert(grant1.points === 1 && JSON.parse(await checked(leave(a, 1))).grant_id === grant1.grant_id, 'Leave replay changed grant')
 assert(await checked(`SELECT public.fn_session_remaining_seats('${session(1)}');`) === '1', 'Leave did not release the seat')
 const readScopes = () => checked(student(a, 'SELECT public.rpc_get_my_fuhe_leave_makeup();'))
@@ -147,7 +152,27 @@ assert(JSON.parse(await readScopes())[0].candidates.length > 0, 'Makeup opt-in d
 error(await query(reserve(a, 4, 1)), 'insufficient_makeup_points')
 console.log('PASS: leave-only mode releases a seat and grants once while list and reservation stay closed')
 const grant2 = JSON.parse(await checked(leave(a, 2)))
-error(await query(reserve(a, 5, 1)), 'insufficient_makeup_points')
+const crossTermBooking = await checked(reserve(a, 5, 0))
+await checked(cancel(a, crossTermBooking))
+const withdraw = (id, grant) => student(id, `SELECT public.rpc_withdraw_term_session_leave(${grant});`)
+error(await query(withdraw(b, grant1.grant_id)), 'leave_not_found')
+await checked(withdraw(a, grant1.grant_id))
+error(await query(initialLeave), 'leave_already_withdrawn')
+assert(await checked(`SELECT public.fn_session_remaining_seats('${session(1)}');`) === '0',
+  'Withdrawing leave did not reclaim the seat')
+const cap = await checked(`UPDATE public.venues SET leave_point_latest_makeup_date =
+  (SELECT (start_at AT TIME ZONE 'Asia/Taipei')::date FROM public.class_sessions WHERE id = '${session(4)}')
+  WHERE id = '${venue}' RETURNING leave_point_latest_makeup_date;`)
+const replacementSql = student(a,
+  `SELECT public.rpc_submit_term_session_leave('${session(1)}', '${key(8)}');`)
+const replacement = JSON.parse(await checked(replacementSql))
+assert(replacement.grant_id !== grant1.grant_id, 'New leave reused a withdrawn grant')
+assert(JSON.parse(await checked(replacementSql)).grant_id === replacement.grant_id, 'Keyed retry duplicated leave')
+assert(await checked(`SELECT expires_on FROM public.leave_point_grants WHERE id = ${replacement.grant_id};`)
+  === cap, 'New leave did not use the venue deadline')
+await checked(`UPDATE public.classes SET makeup_point_units = 3 WHERE id = '${cls(4)}';`)
+error(await query(reserve(a, 7, 8)), 'insufficient_makeup_points')
+await checked(`UPDATE public.classes SET makeup_point_units = NULL WHERE id = '${cls(4)}';`)
 const isolatedVenue = '20000000-0000-0000-0000-000000000002'
 await checked(`
   INSERT INTO public.venues (id, name, address, business_mode, is_active, is_public, leave_makeup_enabled, makeup_booking_enabled)
@@ -167,13 +192,13 @@ await checked(`UPDATE public.classes SET capacity = 2 WHERE id = '${cls(5)}';
   VALUES ('50000000-0000-0000-0000-000000000010', '${cls(5)}', current_date + 2,
     now() + interval '2 days', now() + interval '2 days 50 minutes');`)
 await checked(leave(a, 9))
-await checked(`INSERT INTO public.classes (id, venue_id, term_id, name, weekdays, start_time, end_time, capacity,
+await checked(`${asAdmin} INSERT INTO public.classes (id, venue_id, term_id, name, weekdays, start_time, end_time, capacity,
     business_mode, full_term_price, is_active, is_open_for_registration)
   VALUES ('${cls(6)}', '${isolatedVenue}', '${term(3)}', 'Second other venue class', ARRAY[6], '19:00', '20:00', 1,
     'self_operated', 1000, true, true);
   UPDATE public.class_sessions SET class_id = '${cls(6)}' WHERE id = '50000000-0000-0000-0000-000000000010';`)
 const venueTarget = '50000000-0000-0000-0000-000000000010'
-await checked(`UPDATE public.class_sessions SET
+await checked(`${asAdmin} UPDATE public.class_sessions SET
     start_at = (date_trunc('week', now() AT TIME ZONE 'Asia/Taipei')::date + 12 + time '10:00') AT TIME ZONE 'Asia/Taipei',
     end_at = ((date_trunc('week', now() AT TIME ZONE 'Asia/Taipei')::date + 12 + time '10:00') AT TIME ZONE 'Asia/Taipei')
       + interval '80 minutes' WHERE id = '${venueTarget}';`)
@@ -189,33 +214,36 @@ assert(await checked(reserve(a, 4, 1)) === booking, 'Reservation replay changed 
 assert(await checked(`
   SELECT string_agg(grant_id || ':' || units, ',' ORDER BY grant_id)
   FROM public.makeup_point_allocations WHERE booking_id = '${booking}';`)
-  === `${grant1.grant_id}:2,${grant2.grant_id}:1`, 'Expected FIFO spending across both grants')
+  === `${grant2.grant_id}:2,${replacement.grant_id}:1`, 'Expected FIFO spending across both grants')
+error(await query(withdraw(a, grant2.grant_id)), 'leave_points_already_spent')
 assert(await checked(`SELECT (SELECT start_at FROM public.class_sessions WHERE id = '${session(4)}')
   < (SELECT start_at FROM public.class_sessions WHERE id = '${session(1)}');`) === 't', 'Makeup fixture must precede original leave')
 await checked(cancel(a, booking))
 await checked(cancel(a, booking))
+assert(await checked(`SELECT expires_on FROM public.leave_point_grants WHERE id = ${replacement.grant_id};`)
+  === cap, 'Refund altered the grant deadline')
 assert(await checked(`SELECT count(*) FROM public.leave_point_grants
   WHERE student_id = '${a}' AND venue_id = '${venue}' AND remaining_units = 2;`) === '2', 'Cancellation did not refund original grants exactly once')
 assert(await checked(`SELECT public.fn_session_remaining_seats('${session(4)}');`) === '1', 'Cancellation did not release seat')
 assert(await checked(status(a, booking)) === 'cancelled', 'Wrong cancellation status')
-console.log('PASS: leave release, duplicate protection, cross-term rejection, FIFO and exact refund')
+console.log('PASS: leave withdrawal, cross-term redemption, FIFO and exact refund')
 
-const occupation = await checked(reserve(a, 1, 2))
-assert(await checked(`SELECT public.fn_session_remaining_seats('${session(1)}');`) === '0', 'Makeup did not occupy the released seat')
-assert(await checked(`SELECT grant_id FROM public.makeup_point_allocations WHERE booking_id = '${occupation}';`)
-  === String(grant1.grant_id), 'Refund altered FIFO')
-await checked(cancel(a, occupation))
+await checked(`UPDATE public.venues SET leave_point_latest_makeup_date = NULL WHERE id = '${venue}';
+  UPDATE public.leave_point_grants SET expires_on = NULL WHERE id = ${replacement.grant_id};`)
+error(await query(reserve(a, 1, 2)), 'student_already_has_session_seat')
 assert(JSON.parse(await checked(leave(b, 8))).points === 1.5, 'Saturday 80-minute grant did not earn 1.5 points')
 
 const move = (n, interval, duration = 50) => `
-  UPDATE public.class_sessions SET start_at = clock_timestamp() + interval '${interval}',
-    end_at = clock_timestamp() + interval '${interval}' + make_interval(mins => ${duration})
+  ${asAdmin}
+  UPDATE public.class_sessions SET start_at = statement_timestamp() + interval '${interval}',
+    end_at = statement_timestamp() + interval '${interval}' + make_interval(mins => ${duration})
   WHERE id = '${session(n)}';`
 await race(`SELECT public.fn_lock_session_capacity_class('${cls(1)}'); ${move(2, '2 hours')}`,
   leave(b, 2), (result) => error(result, 'term_leave_closed'))
+await checked(move(6, '90 minutes 3 seconds'))
 const used = await checked(reserve(a, 6, 3))
-await race(`SELECT public.fn_lock_session_capacity_class('${cls(4)}'); ${move(6, '90 minutes')}`,
-  cancel(a, used), (result) => error(result, 'makeup_cancellation_closed'))
+await race(`SELECT public.fn_lock_session_capacity_class('${cls(4)}');`,
+  cancel(a, used), (result) => error(result, 'makeup_cancellation_closed'), 'SELECT pg_sleep(3);')
 assert(await checked(status(a, used)) === 'used', 'Uncancelled booking must become used without attendance')
 error(await query(reserve(b, 6, 3)), 'makeup_reservation_closed')
 console.log('PASS: cutoff rechecked after lock and booking becomes used without attendance')

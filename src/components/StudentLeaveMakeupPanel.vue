@@ -6,6 +6,7 @@ import {
   fetchMyLeaveMakeup,
   reserveSessionMakeup,
   submitSessionLeave,
+  withdrawSessionLeave,
   type LeaveMakeupScope,
   type LeaveSession,
   type MakeupBooking,
@@ -25,6 +26,7 @@ const error = ref('')
 const pendingLeave = ref<LeaveSession | null>(null)
 const leaveDialog = ref<HTMLDialogElement | null>(null)
 const requestKeys = new Map<string, string>()
+const leaveRequestKeys = new Map<string, string>()
 const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei',
   dateStyle: 'medium',
@@ -39,7 +41,9 @@ const actionErrors: Record<string, string> = {
   makeup_booking_disabled: '此教室尚未開放補課預約。',
   makeup_cancellation_closed: '已過補課取消截止時間。',
   session_capacity_full: '這堂課剛好額滿，未扣點。',
-  insufficient_makeup_points: '同場地、同一期的可用點數不足。',
+  insufficient_makeup_points: '同場地且在這堂補課日期仍有效的點數不足。',
+  leave_points_already_spent: '這筆請假點數尚未全數退回，不能取消請假。',
+  leave_already_withdrawn: '這筆請假已取消，請重新操作。',
   student_already_has_session_seat: '你已經有這堂課的座位。',
   session_not_available: '這堂課目前無法操作。',
   active_term_registration_required: '這堂課目前沒有你的有效期課報名。',
@@ -90,8 +94,20 @@ function confirmLeave() {
   if (!session || busy.value) return
   closeLeaveDialog()
   return run(async () => {
-    const result = await submitSessionLeave(session.session_id)
+    const key = leaveRequestKeys.get(session.session_id) ?? crypto.randomUUID()
+    leaveRequestKeys.set(session.session_id, key)
+    const result = await submitSessionLeave(session.session_id, key)
     return `請假成功，取得 ${result.points} 點。`
+  })
+}
+
+function withdrawLeave(session: LeaveSession) {
+  const grantId = session.grant_id
+  if (grantId === null || !window.confirm('取消請假會收回這筆點數，並重新占用原堂次名額。確定取消？')) return
+  return run(async () => {
+    await withdrawSessionLeave(grantId)
+    leaveRequestKeys.delete(session.session_id)
+    return '已取消請假，並收回這筆補課點數。'
   })
 }
 
@@ -133,7 +149,7 @@ onMounted(refresh)
     >
       <h3 class="font-semibold">{{ scope.venue_name }}・{{ scope.term_name }}</h3>
       <p v-if="mode === 'makeup'" class="text-sm">
-        本期可用點數 <strong>{{ scope.available_points }} 點</strong>
+        本場地可用點數 <strong>{{ scope.available_points }} 點</strong>
       </p>
 
       <details v-if="mode === 'leave' && scope.leaves.length" open>
@@ -148,6 +164,7 @@ onMounted(refresh)
             <p class="text-gray-600">請假截止 {{ formatTime(session.cutoff) }}</p>
             <p v-if="session.granted_points !== null" class="text-green-800">
               已請假，取得 {{ session.granted_points }} 點
+              <span v-if="session.expires_on">・須於 {{ session.expires_on }}（含）完成補課</span>
             </p>
             <button
               v-else-if="session.can_leave"
@@ -159,6 +176,10 @@ onMounted(refresh)
               請假
             </button>
             <p v-else class="text-gray-600">目前無法請假</p>
+            <button v-if="session.can_withdraw" type="button" :disabled="busy"
+              class="min-h-11 rounded border border-gray-300 px-4 disabled:opacity-50" @click="withdrawLeave(session)">
+              取消請假
+            </button>
           </li>
         </ul>
       </details>
@@ -215,15 +236,15 @@ onMounted(refresh)
               <p class="text-gray-600">預約／取消截止 {{ formatTime(session.cutoff) }}</p>
               <button
                 type="button"
-                :disabled="busy || session.seats < 1 || scope.available_points < session.points"
+                :disabled="busy || session.seats < 1 || session.eligible_points < session.points"
                 class="min-h-11 rounded border border-gray-300 px-4 disabled:opacity-50"
                 @click="reserve(session)"
               >
                 {{
                   session.seats < 1
                     ? '已額滿'
-                    : scope.available_points < session.points
-                      ? '點數不足'
+                    : session.eligible_points < session.points
+                      ? '此堂有效點數不足'
                       : '預約補課'
                 }}
               </button>
@@ -250,7 +271,7 @@ onMounted(refresh)
           </template>
         </p>
         <p class="text-sm">請假截止 {{ formatTime(pendingLeave.cutoff) }}</p>
-        <p class="text-sm text-gray-600">請假生效後會釋出名額，且無法撤銷。</p>
+        <p class="text-sm text-gray-600">請假生效後會釋出名額。截止前仍有空位且這筆點數可全數收回時，才可取消請假。</p>
         <div class="flex flex-wrap justify-end gap-2">
           <button
             type="button"
