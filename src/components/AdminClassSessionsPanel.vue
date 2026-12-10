@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import AdminDailyDoorCode from '@/components/AdminDailyDoorCode.vue'
+import AdminSessionRosterDialog from '@/components/AdminSessionRosterDialog.vue'
 import {
   fetchAdminClassSessions,
   generateAdminClassSessions,
@@ -26,6 +27,7 @@ const updatingSessionId = ref<string | null>(null)
 const errorMessage = ref('')
 const successMessage = ref('')
 const editingSessionId = ref<string | null>(null)
+const rosterSessionId = ref<string | null>(null)
 const editStart = ref('')
 const editEnd = ref('')
 
@@ -135,6 +137,7 @@ watch(
   () => props.classId,
   () => {
     editingSessionId.value = null
+    rosterSessionId.value = null
     void loadSessions()
   },
 )
@@ -243,6 +246,13 @@ onMounted(() => {
 
             <td class="py-3 pr-4">
               <button
+                type="button"
+                class="mb-1 mr-2 min-h-11 whitespace-nowrap rounded border border-gray-300 px-3 text-xs font-medium text-gray-900"
+                @click="rosterSessionId = session.id"
+              >
+                查看名單
+              </button>
+              <button
                 v-if="session.status === 'scheduled' && editingSessionId !== session.id"
                 type="button"
                 :disabled="!!updatingSessionId"
@@ -279,5 +289,11 @@ onMounted(() => {
     <p v-else class="mt-4 text-sm text-gray-500">
       尚未產生實際上課日期。
     </p>
+    <AdminSessionRosterDialog
+      v-if="rosterSessionId"
+      :key="rosterSessionId"
+      :session-id="rosterSessionId"
+      @close="rosterSessionId = null"
+    />
   </div>
 </template>

@@ -15,6 +15,36 @@ export interface AdminClassSession {
   updated_at: string
 }
 
+interface RosterStudent {
+  name: string
+  payment_label?: '已付款' | '現場待付款'
+}
+
+export interface AdminSessionRoster {
+  session_id: string
+  class_code: string | null
+  class_name: string
+  session_date: string
+  start_at: string
+  end_at: string
+  status: ClassSessionStatus
+  capacity: number
+  remaining_seats: number
+  expected_attendees: number
+  term_attendees: RosterStudent[]
+  leaves: RosterStudent[]
+  makeup: RosterStudent[]
+  single: RosterStudent[]
+}
+
+export async function fetchAdminSessionRoster(sessionId: string): Promise<AdminSessionRoster> {
+  const { data, error } = await supabase.rpc('rpc_admin_get_session_roster', {
+    p_session_id: sessionId,
+  })
+  if (error) throw error
+  return data as AdminSessionRoster
+}
+
 export async function fetchAdminClassSessions(
   classId: string,
 ): Promise<AdminClassSession[]> {
