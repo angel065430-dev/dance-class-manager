@@ -1,4 +1,15 @@
 import { supabase } from '@/lib/supabaseClient'
+
+export async function adminCancelPaidTermRegistration(registrationId: string, reason: string) {
+  const { error } = await supabase.rpc('rpc_admin_cancel_paid_term_registration', {
+    p_registration_id: registrationId,
+    p_reason: reason,
+  })
+  if (error?.message === 'paid_registration_has_leave_or_makeup') {
+    throw new Error('此班已有請假紀錄、發點或有效補課預約，請人工處理。')
+  }
+  if (error) throw new Error('無法取消已付款期課，請重新整理後再試。')
+}
 import type { RegistrationWithClass, SubmitRegistrationsResult } from '@/types/database'
 
 /** 供前端產生一次性的 idempotency key（REGISTRATION_MVP_PLAN.md 第 C 節）。 */

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import {
   adminCancelPendingRegistration,
+  adminCancelPaidTermRegistration,
   adminConfirmSingleSessionNoShow,
   adminMarkOrderPaid,
   fetchAllRegistrationsForAdmin,
@@ -24,6 +25,10 @@ const classFilter = ref('')
 const searchText = ref('')
 const confirmingOrderId = ref<string | null>(null)
 const cancellingRegistrationId = ref<string | null>(null)
+const paidCancelDialog = ref<HTMLDialogElement | null>(null)
+const paidCancelTarget = ref<AdminRegistrationRow | null>(null)
+const paidCancelReason = ref('')
+const paidCancelError = ref('')
 const noShowRegistrationId = ref<string | null>(null)
 const actionMessage = ref('')
 
@@ -187,6 +192,13 @@ async function confirmPayment(reg: AdminRegistrationRow) {
 }
 
 async function cancelRegistration(reg: AdminRegistrationRow) {
+  if (reg.payment_status === 'paid') {
+    paidCancelTarget.value = reg
+    paidCancelReason.value = ''
+    paidCancelError.value = ''
+    paidCancelDialog.value?.showModal()
+    return
+  }
   const confirmed = window.confirm(
     `確定要替 ${reg.student_name ?? reg.student_phone ?? '此學生'} 取消「${reg.class_name}」嗎？\n\n名額會立即釋出，訂單金額及多堂優惠會依剩餘課程重新計算。`,
   )
@@ -220,6 +232,25 @@ async function confirmNoShow(reg: AdminRegistrationRow) {
     errorMessage.value = err instanceof Error ? err.message : '未到確認失敗'
   } finally {
     noShowRegistrationId.value = null
+  }
+}
+
+async function confirmPaidCancellation() {
+  const target = paidCancelTarget.value
+  const reason = paidCancelReason.value.trim()
+  if (!target || !reason || cancellingRegistrationId.value) return
+  cancellingRegistrationId.value = target.id
+  paidCancelError.value = ''
+  actionMessage.value = ''
+  try {
+    await adminCancelPaidTermRegistration(target.id, reason)
+    paidCancelDialog.value?.close()
+    actionMessage.value = `已取消「${target.class_name}」並釋出名額，原收款保留。`
+    await loadRegistrations()
+  } catch (err) {
+    paidCancelError.value = err instanceof Error ? err.message : '取消報名失敗'
+  } finally {
+    cancellingRegistrationId.value = null
   }
 }
 
@@ -297,7 +328,7 @@ onMounted(loadRegistrations)
                 </span>
 
                 <button
-                  v-if="item.status === 'active' && reg.payment_status === 'pending' && item.registration_type !== 'single_session'"
+                  v-if="item.status === 'active' && ((reg.payment_status === 'pending' && item.registration_type !== 'single_session') || (reg.payment_status === 'paid' && item.registration_type === 'full_term'))"
                   type="button"
                   class="shrink-0 rounded-lg border border-red-300 px-3 py-2 text-xs font-medium text-red-700 disabled:opacity-50"
                   :disabled="cancellingRegistrationId === item.id"
@@ -422,7 +453,7 @@ onMounted(loadRegistrations)
                     <span v-if="item.status === 'cancelled'" class="text-xs">（已取消）</span>
                   </span>
                   <button
-                    v-if="item.status === 'active' && reg.payment_status === 'pending' && item.registration_type !== 'single_session'"
+                    v-if="item.status === 'active' && ((reg.payment_status === 'pending' && item.registration_type !== 'single_session') || (reg.payment_status === 'paid' && item.registration_type === 'full_term'))"
                     type="button"
                     class="shrink-0 rounded border border-red-300 px-2 py-1 text-xs font-medium text-red-700 disabled:opacity-50"
                     :disabled="cancellingRegistrationId === item.id"
@@ -524,5 +555,24 @@ onMounted(loadRegistrations)
         沒有符合篩選條件的報名紀錄。
       </p>
     </div>
+    <dialog ref="paidCancelDialog" aria-labelledby="paid-cancel-title"
+      class="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border bg-white p-5 shadow-xl backdrop:bg-black/40"
+      @cancel="cancellingRegistrationId && $event.preventDefault()">
+      <form v-if="paidCancelTarget" class="space-y-3" @submit.prevent="confirmPaidCancellation">
+        <h2 id="paid-cancel-title" class="font-bold">取消已付款期課報名</h2>
+        <p>學員 {{ paidCancelTarget.student_name || paidCancelTarget.student_phone || '姓名未設定' }}</p>
+        <p>班級 {{ paidCancelTarget.class_code ? `${paidCancelTarget.class_code}｜` : '' }}{{ paidCancelTarget.class_name }}</p>
+        <p class="text-sm text-gray-600">只取消此班並釋出名額。原收款和同訂單其他班級會保留。</p>
+        <label class="block text-sm">取消原因
+          <textarea v-model="paidCancelReason" required maxlength="200" class="mt-1 block w-full rounded border p-2" />
+        </label>
+        <p v-if="paidCancelError" role="alert" class="text-sm text-red-700">{{ paidCancelError }}</p>
+        <div class="flex justify-end gap-2">
+          <button type="button" class="min-h-11 rounded border px-3" :disabled="!!cancellingRegistrationId" @click="paidCancelDialog?.close()">返回</button>
+          <button type="submit" class="min-h-11 rounded bg-red-800 px-3 text-white disabled:opacity-50"
+            :disabled="!paidCancelReason.trim() || !!cancellingRegistrationId">確認取消</button>
+        </div>
+      </form>
+    </dialog>
   </section>
 </template>
