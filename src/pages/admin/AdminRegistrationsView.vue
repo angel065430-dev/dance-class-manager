@@ -4,6 +4,7 @@ import {
   adminCancelPendingRegistration,
   adminCancelPaidTermRegistration,
   adminConfirmSingleSessionNoShow,
+  adminConvertPaidSingleToTerm,
   adminMarkOrderPaid,
   fetchAllRegistrationsForAdmin,
 } from '@/services/registrations'
@@ -31,6 +32,44 @@ const paidCancelReason = ref('')
 const paidCancelError = ref('')
 const noShowRegistrationId = ref<string | null>(null)
 const actionMessage = ref('')
+
+const conversionDialog = ref<HTMLDialogElement | null>(null)
+const conversionTarget = ref<AdminRegistrationRow | null>(null)
+const conversionReceived = ref(false)
+const conversionBusy = ref(false)
+const conversionError = ref('')
+const conversionPrice = computed(() =>
+  classes.value.find((item) => item.id === conversionTarget.value?.class_id)?.full_term_price ?? null,
+)
+const conversionBalance = computed(() => {
+  if (!conversionTarget.value || conversionPrice.value === null) return null
+  return Math.round((conversionPrice.value - conversionTarget.value.total_amount) * 100) / 100
+})
+
+function openConversion(reg: AdminRegistrationRow) {
+  conversionTarget.value = reg
+  conversionReceived.value = false
+  conversionError.value = ''
+  conversionDialog.value?.showModal()
+}
+
+async function confirmConversion() {
+  const target = conversionTarget.value
+  const balance = conversionBalance.value
+  if (!target || balance === null || balance < 0 || conversionBusy.value) return
+  conversionBusy.value = true
+  conversionError.value = ''
+  try {
+    await adminConvertPaidSingleToTerm(target.id, balance, conversionReceived.value)
+    conversionDialog.value?.close()
+    actionMessage.value = '已轉入期課。'
+    await loadRegistrations()
+  } catch (error) {
+    conversionError.value = error instanceof Error ? error.message : '轉入期課失敗。'
+  } finally {
+    conversionBusy.value = false
+  }
+}
 
 const PAYMENT_STATUS_TEXT: Record<string, string> = {
   pending: '待付款',
@@ -90,6 +129,7 @@ function paymentStatusLabel(reg: AdminOrderGroup) {
 }
 
 function registrationStatusLabel(reg: AdminOrderGroup) {
+  if (reg.registrations.some((item) => item.cancelled_reason === 'converted_to_full_term')) return '已轉期課'
   if (reg.registrations.some(isStoppedSingle)) return '停課'
   return orderHasActive(reg) ? '有效' : '已取消'
 }
@@ -337,6 +377,12 @@ onMounted(loadRegistrations)
                   {{ cancellingRegistrationId === item.id ? '取消中...' : '取消' }}
                 </button>
                 <button
+                  v-if="reg.payment_status === 'paid' && item.status === 'active' && item.registration_type === 'single_session' && !isStoppedSingle(item)"
+                  type="button"
+                  class="shrink-0 rounded border border-rose-300 px-2 py-2 text-xs font-medium text-rose-800"
+                  @click="openConversion(item)"
+                >轉期課</button>
+                <button
                   v-if="item.status === 'active' && item.registration_type === 'single_session' && !isStoppedSingle(item)"
                   type="button"
                   class="shrink-0 rounded-lg border border-amber-400 px-3 py-2 text-xs font-medium text-amber-800 disabled:opacity-50"
@@ -462,6 +508,12 @@ onMounted(loadRegistrations)
                     {{ cancellingRegistrationId === item.id ? '取消中...' : '取消' }}
                   </button>
                   <button
+                    v-if="reg.payment_status === 'paid' && item.status === 'active' && item.registration_type === 'single_session' && !isStoppedSingle(item)"
+                    type="button"
+                    class="shrink-0 rounded border border-rose-300 px-2 py-2 text-xs font-medium text-rose-800"
+                    @click="openConversion(item)"
+                  >轉期課</button>
+                  <button
                     v-if="item.status === 'active' && item.registration_type === 'single_session' && !isStoppedSingle(item)"
                     type="button"
                     class="shrink-0 rounded border border-amber-400 px-2 py-1 text-xs font-medium text-amber-800 disabled:opacity-50"
@@ -571,6 +623,29 @@ onMounted(loadRegistrations)
           <button type="button" class="min-h-11 rounded border px-3" :disabled="!!cancellingRegistrationId" @click="paidCancelDialog?.close()">返回</button>
           <button type="submit" class="min-h-11 rounded bg-red-800 px-3 text-white disabled:opacity-50"
             :disabled="!paidCancelReason.trim() || !!cancellingRegistrationId">確認取消</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog ref="conversionDialog" aria-labelledby="term-conversion-title"
+      class="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border bg-white p-5 shadow-xl backdrop:bg-black/40"
+      @cancel="conversionBusy && $event.preventDefault()">
+      <form v-if="conversionTarget" class="space-y-3" @submit.prevent="confirmConversion">
+        <h2 id="term-conversion-title" class="font-bold">單堂轉期課</h2>
+        <p>{{ conversionTarget.student_name || '姓名未設定' }}・{{ conversionTarget.class_code }} {{ conversionTarget.class_name }}</p>
+        <p>期課費用 NT\$ {{ conversionPrice ?? '—' }}，折抵單堂已收 NT\$ {{ conversionTarget.total_amount }}</p>
+        <template v-if="conversionBalance !== null && conversionBalance >= 0">
+          <p>補款 NT\$ {{ conversionBalance }}</p>
+          <label v-if="conversionBalance > 0" class="flex items-center gap-2">
+            <input v-model="conversionReceived" type="checkbox" :disabled="conversionBusy" />
+            補款已全額收到
+          </label>
+        </template>
+        <p v-else role="alert">目前無法計算補款，請核對班級及原收款。</p>
+        <p v-if="conversionError" role="alert" class="text-sm text-red-700">{{ conversionError }}</p>
+        <div class="flex justify-end gap-2">
+          <button type="button" class="min-h-11 rounded border px-3" :disabled="conversionBusy" @click="conversionDialog?.close()">返回</button>
+          <button type="submit" class="min-h-11 rounded bg-rose-800 px-3 text-white disabled:opacity-50"
+            :disabled="conversionBusy || conversionBalance === null || conversionBalance < 0">確認轉入</button>
         </div>
       </form>
     </dialog>

@@ -1,5 +1,19 @@
 import { supabase } from '@/lib/supabaseClient'
 
+export async function adminConvertPaidSingleToTerm(id: string, balance: number, received: boolean) {
+  const { error } = await supabase.rpc('rpc_admin_convert_paid_single_to_term', {
+    p_registration_id: id,
+    p_expected_balance: balance,
+    p_balance_received: received,
+  })
+  if (!error) return
+  if (error.message === 'term_capacity_full') throw new Error('期課或其中一堂已額滿。')
+  if (error.message === 'already_converted') throw new Error('這筆單堂已轉入期課，請重新整理。')
+  if (error.message === 'term_balance_changed') throw new Error('補款金額已變動，請重新整理後確認。')
+  if (error.message === 'conflicting_registration') throw new Error('此學員已有同班報名或補課紀錄。')
+  throw new Error('無法轉入期課，請確認單堂收款與班級狀態。')
+}
+
 export async function adminCancelPaidTermRegistration(registrationId: string, reason: string) {
   const { error } = await supabase.rpc('rpc_admin_cancel_paid_term_registration', {
     p_registration_id: registrationId,
