@@ -101,11 +101,20 @@ const cardGroups = computed(() => {
   }))
 })
 
-function hasClassToday(item: RegistrationWithClass) {
-  return item.status === 'active' && (sessionsByClass.value[item.class_id] ?? []).some(
-    (session) => session.status === 'scheduled' &&
-      taipeiDate.format(new Date(session.start_at)) === taipeiDate.format(now.value),
+function todayClassLabel(item: RegistrationWithClass) {
+  if (item.status !== 'active') return ''
+
+  const today = taipeiDate.format(now.value)
+  const sessions = (sessionsByClass.value[item.class_id] ?? []).filter(
+    (session) =>
+      session.status === 'scheduled' && taipeiDate.format(new Date(session.start_at)) === today,
   )
+  if (sessions.length === 0) return ''
+
+  const onLeave = sessions.filter((session) => leaveSessionIds.value.has(session.id)).length
+  if (onLeave === sessions.length) return '今日有課（已請假）'
+  if (onLeave > 0) return '今日有課（部分堂次已請假）'
+  return '今日有課'
 }
 
 const PAYMENT_STATUS_TEXT: Record<string, string> = {
@@ -396,8 +405,8 @@ onUnmounted(() => clearInterval(clock))
           <component :is="selectedTab === 'term' ? 'details' : 'div'">
             <summary v-if="selectedTab === 'term'" class="cursor-pointer py-2 font-medium">
               {{ classTitle(group.items[0].item) }}
-              <span v-if="hasClassToday(group.items[0].item)" class="ml-2 text-sm font-bold text-rose-800">
-                今日有課
+              <span v-if="todayClassLabel(group.items[0].item)" class="ml-2 text-sm font-bold text-rose-800">
+                {{ todayClassLabel(group.items[0].item) }}
               </span>
             </summary>
             <div
