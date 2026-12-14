@@ -2,45 +2,45 @@
   <section class="mx-auto max-w-2xl space-y-6 text-sm leading-relaxed text-gray-700">
     <h1 class="text-xl font-bold text-gray-900">課程報名與上課須知</h1>
 
-    <section class="space-y-3 rounded-lg border border-gray-200 p-4">
-      <h2 class="text-base font-semibold text-gray-900">報名與付款</h2>
+    <details class="space-y-3 rounded-lg border border-gray-200 p-4">
+      <summary class="cursor-pointer text-base font-semibold text-gray-900">報名與付款</summary>
       <p>期課請到「課程資訊與報名」，展開班級後勾選報名，再依「我的報名」上的資訊完成付款。</p>
       <p>單堂在課前 36 小時開放、90 分鐘前截止，有空位即可報名，到場使用 LINE Pay。尚未付款且臨時無法出席，請在課前 90 分鐘以前到「我的報名 → 單堂報名」取消。已付款的單堂不提供退費。</p>
-    </section>
+    </details>
 
-    <section class="space-y-3 rounded-lg border border-gray-200 p-4">
-      <h2 class="text-base font-semibold text-gray-900">請假與補課</h2>
+    <details class="space-y-3 rounded-lg border border-gray-200 p-4">
+      <summary class="cursor-pointer text-base font-semibold text-gray-900">請假與補課</summary>
       <p>期課請假在原堂課前 2 小時截止。到「我的報名 → 請假」展開班級、選好日期，再按「確認請假」，成功後會釋出座位並取得補課點數。若想取消請假，須在同一截止時間前，且原堂仍有空位、該筆點數可全數收回。</p>
       <p>到「我的報名 → 補課」，展開班級選日期。補課與單堂共用空位，先到先得。預約成功會扣點，預約及取消皆在補課當堂課前 90 分鐘截止。截止前取消會退點並沿用原期限。逾時未取消且未出席，視同已補課，點數不退回。</p>
       <p>福和點數可在福和路教室跨班、跨期使用。福和本次課程的點數須在請假生效後 1 個月內完成補課，最晚至 2027/4/30（含），以較早的日期為準。個別點數期限可在補課頁查看。</p>
-    </section>
+    </details>
 
-    <section id="refunds" class="space-y-3 rounded-lg border border-gray-200 p-4">
-      <h2 class="text-base font-semibold text-gray-900">期課退費</h2>
+    <details id="refunds" class="space-y-3 rounded-lg border border-gray-200 p-4">
+      <summary class="cursor-pointer text-base font-semibold text-gray-900">期課退費</summary>
       <p class="font-medium">本節適用於本頁公布後新開放報名的期課。已報名的學員如需退費，請先私訊老師確認。</p>
       <p>請用 LINE 私訊老師，提供姓名及班級。以老師收到申請的時間為準，第一堂開課前申請退出，全額退還已繳的期課費用。</p>
       <p>開課後申請，退款按「整期實付金額 × 未使用堂數 ÷ 原報名總堂數」計算。原堂已上完且有出席，或未請假而缺席，視為已使用。例如整期 7 堂、實付 NT$2,000，剩 6 堂未使用時，約退 NT$1,714。</p>
       <p>已請假的原堂，若尚未預約補課、補課已取消，或已預約但補課日未到，視為未使用。已實際補課，或補課日已過且預約未取消，原先請假的那一堂視為已使用。同一原堂只計一次。</p>
       <p>辦理退費時，老師會一併處理使用這筆期課點數且日期未到的補課預約，並收回這筆期課尚未使用的點數。如有適用的法定退費規定，依該規定辦理。</p>
-    </section>
+    </details>
 
-    <section class="space-y-3 rounded-lg border border-gray-200 p-4">
-      <h2 class="text-base font-semibold text-gray-900">福和教室門禁</h2>
+    <details class="space-y-3 rounded-lg border border-gray-200 p-4">
+      <summary class="cursor-pointer text-base font-semibold text-gray-900">福和教室門禁</summary>
       <p>有當堂上課資格的學員，課前 2 小時可登入「我的報名」，在自己已報名或已預約的當天場次點「查看教室密碼」。已請假的原堂不提供密碼查詢。</p>
       <p>課前 15 分鐘起可入場。一樓大門與 B1 玻璃門使用同一組密碼，輕觸門鎖面板後輸入即可。</p>
-    </section>
+    </details>
 
-    <section class="space-y-3 rounded-lg border border-gray-200 p-4">
-      <h2 class="text-base font-semibold text-gray-900">福和教室等候與入場</h2>
+    <details class="space-y-3 rounded-lg border border-gray-200 p-4">
+      <summary class="cursor-pointer text-base font-semibold text-gray-900">福和教室等候與入場</summary>
       <p>若前一堂尚未結束，請在教室外安靜等候、放低音量，避免大聲聊天或嬉鬧。請等前一堂結束再進入教室準備上課，謝謝大家一起維護上課環境！</p>
       <p>教室只有一間廁所。如需換裝，請在允許入場的時段提早到，或先在家把上課服穿在外衣裡面。</p>
       <p class="font-semibold">教室沒有飲水機，請自備飲用水。</p>
-    </section>
+    </details>
 
-    <section class="space-y-3 rounded-lg border border-gray-200 p-4">
-      <h2 class="text-base font-semibold text-gray-900">更改或忘記登入 PIN</h2>
+    <details class="space-y-3 rounded-lg border border-gray-200 p-4">
+      <summary class="cursor-pointer text-base font-semibold text-gray-900">更改或忘記登入 PIN</summary>
       <p>登入後可到「我的帳號 → 更改 PIN」自行修改。忘記 PIN 時，請用 LINE 私訊老師，提供報名時的姓名或手機號碼。老師核對身分並協助重設後，請用重設的 PIN 登入，再到「我的帳號」改成自己的 6 位數 PIN。</p>
-    </section>
+    </details>
 
     <RouterLink to="/courses" class="inline-block py-2 font-medium text-pink-700 underline">返回課程資訊與報名</RouterLink>
   </section>
