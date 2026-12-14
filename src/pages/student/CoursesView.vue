@@ -207,6 +207,10 @@ onMounted(loadClasses)
 <template>
   <section class="mx-auto max-w-2xl">
     <h1 class="text-xl font-bold text-gray-900">課程資訊與報名</h1>
+    <p class="mt-2 text-sm text-gray-600">
+      報名前請先查看
+      <RouterLink to="/courses/faq" class="font-medium text-pink-700 underline">課程報名常見問題與退費規則</RouterLink>。
+    </p>
 
     <p v-if="!isLoggedIn" class="mt-2 text-sm text-gray-600">
       <RouterLink to="/login" class="underline">登入</RouterLink>

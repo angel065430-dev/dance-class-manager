@@ -34,6 +34,11 @@ const router = createRouter({
       component: () => import('@/pages/student/CoursesView.vue'),
     },
     {
+      path: '/courses/faq',
+      name: 'course-faq',
+      component: () => import('@/pages/student/CourseFaqView.vue'),
+    },
+    {
       path: '/my-registrations',
       name: 'my-registrations',
       component: () => import('@/pages/student/MyRegistrationsView.vue'),
