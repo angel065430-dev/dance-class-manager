@@ -592,6 +592,9 @@ onUnmounted(() => clearInterval(clock))
             <div v-else class="mt-4 rounded border border-amber-200 bg-amber-50 p-4">
               <template v-if="paymentSettingsByVenue[reg.venue_id]">
                 <p class="font-semibold text-gray-900">付款方式</p>
+                <p v-if="reg.payment_due_at && !reg.payment_method" class="mt-2 text-sm font-medium text-amber-900">
+                  請於 {{ new Date(reg.payment_due_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) }}（台北時間）前完成付款並回報，逾期未回報將釋出名額。
+                </p>
 
                 <p
                   v-if="reg.payment_method || reg.payment_reference"
@@ -600,7 +603,7 @@ onUnmounted(() => clearInterval(clock))
                   你已提交付款資訊；如需取消報名，請聯絡老師協助處理。
                 </p>
 
-                <div class="mt-3">
+                <div v-if="!reg.single_prepay_line_only" class="mt-3">
                   <p class="font-medium text-gray-900">銀行轉帳</p>
 
                   <p class="mt-1 text-sm text-gray-700">

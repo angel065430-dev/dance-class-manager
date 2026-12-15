@@ -5,7 +5,8 @@
     <details class="space-y-3 rounded-lg border border-gray-200 p-4">
       <summary class="cursor-pointer text-base font-semibold text-gray-900">報名與付款</summary>
       <p>期課請到「課程資訊與報名」，展開班級後勾選報名，再依「我的報名」上的資訊完成付款。</p>
-      <p>一般單堂在課前 36 小時開放，加開課可提早報名，皆於課前 90 分鐘截止，有空位即可報名，到場使用 LINE Pay。尚未付款且臨時無法出席，請在課前 90 分鐘以前到「我的報名 → 單堂報名」取消。已付款的單堂不提供退費。</p>
+      <p>一般單堂在課前 36 小時開放，加開課可提早報名，皆於課前 90 分鐘截止，有空位即可報名。到場 LINE Pay 的場次，尚未付款且臨時無法出席，請在課前 90 分鐘以前到「我的報名 → 單堂報名」取消。已付款的單堂不提供退費。</p>
+      <p>須課前付款的加開課，距開課至少 24 小時報名可選銀行轉帳或 LINE Pay，須在報名後 24 小時內付款並回報。距開課不足 24 小時報名僅限課前 LINE Pay，須在報名後 60 分鐘內付款並回報。逾期未回報，名額將釋出。已回報者可在「我的報名」查看確認收款進度。</p>
     </details>
 
     <details class="space-y-3 rounded-lg border border-gray-200 p-4">

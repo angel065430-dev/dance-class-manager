@@ -61,6 +61,7 @@ export interface DanceClass {
   full_term_price: number
   single_session_price: number | null
   single_session_enabled?: boolean
+  single_session_prepay?: boolean
   single_session_opening_mode?: 'standard' | 'immediate' | 'scheduled'
   single_session_opens_at?: string | null
   makeup_point_units?: number | null
@@ -119,6 +120,8 @@ export interface RegistrationWithClass extends Registration {
   payment_reference: string | null
   paid_at: string | null
   on_site_payment_label: string | null
+  payment_due_at?: string | null
+  single_prepay_line_only?: boolean
   session_start_at: string | null
   session_date: string | null
 }

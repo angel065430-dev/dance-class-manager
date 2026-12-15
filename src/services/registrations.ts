@@ -1,19 +1,5 @@
 import { supabase } from '@/lib/supabaseClient'
 
-export async function adminConvertPaidSingleToTerm(id: string, balance: number, received: boolean) {
-  const { error } = await supabase.rpc('rpc_admin_convert_paid_single_to_term', {
-    p_registration_id: id,
-    p_expected_balance: balance,
-    p_balance_received: received,
-  })
-  if (!error) return
-  if (error.message === 'term_capacity_full') throw new Error('期課或其中一堂已額滿。')
-  if (error.message === 'already_converted') throw new Error('這筆單堂已轉入期課，請重新整理。')
-  if (error.message === 'term_balance_changed') throw new Error('補款金額已變動，請重新整理後確認。')
-  if (error.message === 'conflicting_registration') throw new Error('此學員已有同班報名或補課紀錄。')
-  throw new Error('無法轉入期課，請確認單堂收款與班級狀態。')
-}
-
 export async function adminCancelPaidTermRegistration(registrationId: string, reason: string) {
   const { error } = await supabase.rpc('rpc_admin_cancel_paid_term_registration', {
     p_registration_id: registrationId,
@@ -43,6 +29,8 @@ export interface SingleSessionOption {
   price: number
   remaining_seats: number
   no_show_count: number
+  prepay?: boolean
+  prepay_line_only?: boolean
 }
 
 export async function fetchOpenSingleSessionOptions(): Promise<SingleSessionOption[]> {
@@ -56,10 +44,10 @@ export async function fetchOpenSingleSessionOptions(): Promise<SingleSessionOpti
   }))
 }
 
-export async function submitSingleSessionRegistration(sessionId: string): Promise<void> {
+export async function submitSingleSessionRegistration(sessionId: string, prepay = false): Promise<void> {
   const { error } = await supabase.rpc('rpc_submit_single_session_registration', {
     p_session_id: sessionId,
-    p_payment_option: 'line_pay_on_site',
+    p_payment_option: prepay ? 'prepaid' : 'line_pay_on_site',
     p_idempotency_key: generateIdempotencyKey(),
   })
   if (error) throw error
@@ -127,7 +115,7 @@ export async function fetchMyRegistrations(): Promise<RegistrationWithClass[]> {
       id, student_id, class_id, term_id, order_id, class_session_id,
       registration_type, status, created_at, cancelled_at, cancelled_reason,
       classes ( name, class_code, venues ( id, name, address ), terms ( name ) ),
-      orders ( created_at, payment_status, payment_method, payment_reference, paid_at, total_amount, on_site_payment_label ),
+      orders ( created_at, payment_status, payment_method, payment_reference, paid_at, total_amount, on_site_payment_label, payment_due_at, single_prepay_line_only ),
       class_sessions!registrations_class_session_id_fkey ( start_at, session_date )
     `,
     )
@@ -167,6 +155,8 @@ export async function fetchMyRegistrations(): Promise<RegistrationWithClass[]> {
       payment_reference: order?.payment_reference ?? null,
       paid_at: order?.paid_at ?? null,
       on_site_payment_label: order?.on_site_payment_label ?? null,
+      payment_due_at: order?.payment_due_at ?? null,
+      single_prepay_line_only: order?.single_prepay_line_only ?? false,
       session_start_at: session?.start_at ?? null,
       session_date: session?.session_date ?? null,
     } satisfies RegistrationWithClass
@@ -192,7 +182,7 @@ export async function fetchAllRegistrationsForAdmin(): Promise<
       id, student_id, class_id, term_id, order_id, class_session_id,
       registration_type, status, created_at, cancelled_at, cancelled_reason,
       classes ( name, class_code, venues ( id, name, address ), terms ( name ) ),
-      orders ( created_at, payment_status, payment_method, payment_reference, paid_at, total_amount, on_site_payment_label ),
+      orders ( created_at, payment_status, payment_method, payment_reference, paid_at, total_amount, on_site_payment_label, payment_due_at, single_prepay_line_only ),
       class_sessions!registrations_class_session_id_fkey ( start_at, session_date, status ),
       profiles ( name, phone, line_display_name )
     `,
@@ -234,6 +224,8 @@ export async function fetchAllRegistrationsForAdmin(): Promise<
       payment_reference: order?.payment_reference ?? null,
       paid_at: order?.paid_at ?? null,
       on_site_payment_label: order?.on_site_payment_label ?? null,
+      payment_due_at: order?.payment_due_at ?? null,
+      single_prepay_line_only: order?.single_prepay_line_only ?? false,
       session_start_at: session?.start_at ?? null,
       session_date: session?.session_date ?? null,
       student_name: profile?.name ?? null,

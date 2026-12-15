@@ -13,6 +13,7 @@ export interface CreateAdminClassInput {
   full_term_price: number
   single_session_price?: number | null
   single_session_enabled?: boolean
+  single_session_prepay?: boolean
   single_session_opening_mode?: 'standard' | 'immediate' | 'scheduled'
   single_session_opens_at?: string | null
   makeup_point_units?: number | null
@@ -36,6 +37,7 @@ export interface UpdateAdminClassInput {
   full_term_price: number
   single_session_price?: number | null
   single_session_enabled?: boolean
+  single_session_prepay?: boolean
   single_session_opening_mode?: 'standard' | 'immediate' | 'scheduled'
   single_session_opens_at?: string | null
   makeup_point_units?: number | null
@@ -81,6 +83,7 @@ export async function fetchAdminClasses(): Promise<DanceClass[]> {
       full_term_price,
       single_session_price,
       single_session_enabled,
+      single_session_prepay,
       single_session_opening_mode,
       single_session_opens_at,
       makeup_point_units,
@@ -111,6 +114,7 @@ export async function createAdminClass(input: CreateAdminClassInput): Promise<Da
       full_term_price: input.full_term_price,
       single_session_price: input.single_session_price ?? null,
       single_session_enabled: input.single_session_enabled ?? false,
+      single_session_prepay: input.single_session_prepay ?? false,
       single_session_opening_mode: input.single_session_opening_mode ?? 'standard',
       single_session_opens_at: input.single_session_opens_at ?? null,
       makeup_point_units: input.makeup_point_units ?? null,
@@ -132,6 +136,7 @@ export async function createAdminClass(input: CreateAdminClassInput): Promise<Da
       full_term_price,
       single_session_price,
       single_session_enabled,
+      single_session_prepay,
       single_session_opening_mode,
       single_session_opens_at,
       makeup_point_units,
@@ -167,6 +172,7 @@ export async function updateAdminClass(
       full_term_price: input.full_term_price,
       single_session_price: input.single_session_price ?? null,
       single_session_enabled: input.single_session_enabled ?? false,
+      single_session_prepay: input.single_session_prepay ?? false,
       single_session_opening_mode: input.single_session_opening_mode ?? 'standard',
       single_session_opens_at: input.single_session_opens_at ?? null,
       makeup_point_units: input.makeup_point_units ?? null,
@@ -189,6 +195,7 @@ export async function updateAdminClass(
       full_term_price,
       single_session_price,
       single_session_enabled,
+      single_session_prepay,
       single_session_opening_mode,
       single_session_opens_at,
       makeup_point_units,

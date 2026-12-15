@@ -89,12 +89,14 @@ async function loadClasses() {
 }
 
 async function bookSingleSession(option: SingleSessionOption) {
-  if (option.no_show_count >= 2 || option.remaining_seats <= 0) return
+  if ((!option.prepay && option.no_show_count >= 2) || option.remaining_seats <= 0) return
   bookingSessionId.value = option.session_id
   singleMessage.value = ''
   try {
-    await submitSingleSessionRegistration(option.session_id)
-    singleMessage.value = '單堂報名成功，請於現場使用 LINE Pay。'
+    await submitSingleSessionRegistration(option.session_id, option.prepay)
+    singleMessage.value = option.prepay
+      ? '名額已暫保留，請到「我的報名」付款並回報，逾期未回報將釋出名額。'
+      : '單堂報名成功，請於現場使用 LINE Pay。'
     singleSessions.value = await fetchOpenSingleSessionOptions()
   } catch (err) {
     singleMessage.value = err instanceof Error ? err.message : '單堂報名失敗'
@@ -442,7 +444,7 @@ onMounted(loadClasses)
     <section v-if="isLoggedIn && !isAdmin" class="mt-8 border-t border-gray-200 pt-6">
       <h2 class="text-lg font-bold text-gray-900">單堂報名</h2>
       <p class="mt-1 text-sm text-gray-600">
-        一般單堂於課前 36 小時開放，加開課可提早報名，皆於課前 90 分鐘截止。到場使用 LINE Pay。
+        一般單堂於課前 36 小時開放，加開課可提早報名，皆於課前 90 分鐘截止。各堂付款方式請見場次說明。
       </p>
       <p v-if="singleMessage" class="mt-3 text-sm text-pink-700">{{ singleMessage }}</p>
       <ul class="mt-4 space-y-3">
@@ -460,16 +462,22 @@ onMounted(loadClasses)
           <p class="mt-1 text-sm text-gray-600">
             NT$ {{ option.price }}・本堂剩餘 {{ option.remaining_seats }} 席
           </p>
+          <p v-if="option.prepay" class="mt-2 text-sm text-gray-700">
+            {{ option.prepay_line_only
+              ? '限課前 LINE Pay，報名後 60 分鐘內付款並回報。'
+              : '可銀行轉帳或課前 LINE Pay，報名後 24 小時內付款並回報。' }}
+            逾期未回報將釋出名額。
+          </p>
           <button
             type="button"
             class="mt-3 min-h-11 rounded-xl bg-pink-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-            :disabled="option.remaining_seats <= 0 || option.no_show_count >= 2 || bookingSessionId === option.session_id"
+            :disabled="option.remaining_seats <= 0 || (!option.prepay && option.no_show_count >= 2) || bookingSessionId === option.session_id"
             @click="bookSingleSession(option)"
           >
             {{
-              option.no_show_count >= 2
+              (!option.prepay && option.no_show_count >= 2)
                 ? '現場付款已停用'
-                : bookingSessionId === option.session_id ? '報名中...' : '到場 LINE Pay 報名'
+                : bookingSessionId === option.session_id ? '報名中...' : option.prepay ? '報名並於課前付款' : '到場 LINE Pay 報名'
             }}
           </button>
         </li>
