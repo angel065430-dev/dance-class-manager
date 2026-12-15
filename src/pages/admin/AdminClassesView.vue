@@ -48,6 +48,8 @@ const editClass = ref({
   capacity: 15,
   full_term_price: 0,
   single_session_enabled: false,
+  single_session_opening_mode: 'standard' as NonNullable<DanceClass['single_session_opening_mode']>,
+  single_session_opens_at: '',
   single_session_price: null as number | null,
   makeup_points: null as number | string | null,
   is_open_for_registration: false,
@@ -65,6 +67,8 @@ const newClass = ref({
   capacity: 15,
   full_term_price: 0,
   single_session_enabled: false,
+  single_session_opening_mode: 'standard' as NonNullable<DanceClass['single_session_opening_mode']>,
+  single_session_opens_at: '',
   single_session_price: null as number | null,
   makeup_points: null as number | string | null,
   is_open_for_registration: false,
@@ -130,6 +134,10 @@ function openEditForm(danceClass: DanceClass) {
     capacity: danceClass.capacity,
     full_term_price: danceClass.full_term_price,
     single_session_enabled: danceClass.single_session_enabled ?? false,
+    single_session_opening_mode: danceClass.single_session_opening_mode ?? 'standard',
+    single_session_opens_at: danceClass.single_session_opens_at
+      ? new Date(Date.parse(danceClass.single_session_opens_at) + 8 * 3600000).toISOString().slice(0, 16)
+      : '',
     single_session_price: danceClass.single_session_price,
     makeup_points: danceClass.makeup_point_units == null ? null : danceClass.makeup_point_units / 2,
     is_open_for_registration: danceClass.is_open_for_registration,
@@ -197,6 +205,10 @@ async function saveNewClass() {
       business_mode: venue?.business_mode ?? 'self_operated',
       full_term_price: newClass.value.full_term_price,
       single_session_enabled: newClass.value.single_session_enabled,
+      single_session_opening_mode: newClass.value.single_session_enabled ? newClass.value.single_session_opening_mode : 'standard',
+      single_session_opens_at: newClass.value.single_session_enabled && newClass.value.single_session_opening_mode === 'scheduled'
+        ? new Date(`${newClass.value.single_session_opens_at}:00+08:00`).toISOString()
+        : null,
       makeup_point_units: makeupUnits(newClass.value.makeup_points),
       single_session_price: Number.isFinite(newClass.value.single_session_price) ? newClass.value.single_session_price : null,
       is_open_for_registration: newClass.value.is_open_for_registration,
@@ -260,6 +272,10 @@ async function saveEditedClass() {
       business_mode: venue?.business_mode ?? 'self_operated',
       full_term_price: editClass.value.full_term_price,
       single_session_enabled: editClass.value.single_session_enabled,
+      single_session_opening_mode: editClass.value.single_session_enabled ? editClass.value.single_session_opening_mode : 'standard',
+      single_session_opens_at: editClass.value.single_session_enabled && editClass.value.single_session_opening_mode === 'scheduled'
+        ? new Date(`${editClass.value.single_session_opens_at}:00+08:00`).toISOString()
+        : null,
       makeup_point_units: makeupUnits(editClass.value.makeup_points),
       single_session_price: Number.isFinite(editClass.value.single_session_price) ? editClass.value.single_session_price : null,
       is_open_for_registration: editClass.value.is_open_for_registration,
@@ -501,6 +517,18 @@ onMounted(async () => {
           <input v-model="newClass.single_session_enabled" type="checkbox" />
           允許單堂報名
         </label>
+        <label v-if="newClass.single_session_enabled" class="flex flex-wrap items-center gap-2">
+          單堂開放時間
+          <select v-model="newClass.single_session_opening_mode" class="rounded border border-gray-300 px-2 py-1">
+            <option value="standard">課前 36 小時</option>
+            <option value="immediate">儲存後立即開放</option>
+            <option value="scheduled">指定開放時間</option>
+          </select>
+        </label>
+        <label v-if="newClass.single_session_enabled && newClass.single_session_opening_mode === 'scheduled'" class="flex flex-wrap items-center gap-2">
+          開放時間（台北）
+          <input v-model="newClass.single_session_opens_at" type="datetime-local" required class="rounded border border-gray-300 px-2 py-1" />
+        </label>
         <label class="flex items-center gap-2">
           單堂價格
           <input v-model.number="newClass.single_session_price" type="number"
@@ -662,6 +690,18 @@ onMounted(async () => {
         <label class="flex items-center gap-2">
           <input v-model="editClass.single_session_enabled" type="checkbox" />
           允許單堂報名
+        </label>
+        <label v-if="editClass.single_session_enabled" class="flex flex-wrap items-center gap-2">
+          單堂開放時間
+          <select v-model="editClass.single_session_opening_mode" class="rounded border border-gray-300 px-2 py-1">
+            <option value="standard">課前 36 小時</option>
+            <option value="immediate">儲存後立即開放</option>
+            <option value="scheduled">指定開放時間</option>
+          </select>
+        </label>
+        <label v-if="editClass.single_session_enabled && editClass.single_session_opening_mode === 'scheduled'" class="flex flex-wrap items-center gap-2">
+          開放時間（台北）
+          <input v-model="editClass.single_session_opens_at" type="datetime-local" required class="rounded border border-gray-300 px-2 py-1" />
         </label>
         <label class="flex items-center gap-2">
           單堂價格

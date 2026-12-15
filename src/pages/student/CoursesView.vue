@@ -442,7 +442,7 @@ onMounted(loadClasses)
     <section v-if="isLoggedIn && !isAdmin" class="mt-8 border-t border-gray-200 pt-6">
       <h2 class="text-lg font-bold text-gray-900">單堂報名</h2>
       <p class="mt-1 text-sm text-gray-600">
-        開課前 36 小時起開放，課前 90 分鐘截止。到場使用 LINE Pay。
+        一般單堂於課前 36 小時開放，加開課可提早報名，皆於課前 90 分鐘截止。到場使用 LINE Pay。
       </p>
       <p v-if="singleMessage" class="mt-3 text-sm text-pink-700">{{ singleMessage }}</p>
       <ul class="mt-4 space-y-3">
