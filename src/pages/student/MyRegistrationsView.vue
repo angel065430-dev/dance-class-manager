@@ -399,7 +399,7 @@ onUnmounted(() => clearInterval(clock))
     </nav>
 
     <div
-      v-if="showRegistrationSuccess"
+      v-if="showRegistrationSuccess && selectedTab === (registeredSession ? 'single' : 'term')"
       class="mt-4 rounded border border-green-300 bg-green-50 p-4 text-green-800"
     >
       <p class="font-semibold">✅ 報名成功！名額已為你保留。</p>
