@@ -2,7 +2,7 @@
 import StudentLeaveMakeupPanel from '@/components/StudentLeaveMakeupPanel.vue'
 import SessionDoorCode from '@/components/SessionDoorCode.vue'
 import { supabase } from '@/lib/supabaseClient'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   cancelMySingleSessionRegistration,
@@ -58,6 +58,8 @@ const loading = ref(true)
 const errorMessage = ref('')
 const pageActionMessage = ref('')
 const showRegistrationSuccess = ref(route.query.registered === '1')
+const registeredSession = typeof route.query.session === 'string' ? route.query.session : null
+const registeredOrders = new Set([route.query.orders].flat().filter((id): id is string => typeof id === 'string'))
 
 const paymentReferenceByOrder = ref<Record<string, string>>({})
 const submittingOrderId = ref<string | null>(null)
@@ -72,7 +74,7 @@ const tabs = [
   { id: 'makeup', label: '補課' },
   { id: 'single', label: '單堂報名' },
 ] as const
-const selectedTab = ref<(typeof tabs)[number]['id']>('term')
+const selectedTab = ref<(typeof tabs)[number]['id']>(registeredSession ? 'single' : 'term')
 const cards = computed(() =>
   orderGroups.value.flatMap((reg) =>
     reg.registrations
@@ -133,6 +135,33 @@ function isCancelledSingleSession(reg: RegistrationWithClass) {
       (session) => session.id === reg.class_session_id && session.status === 'cancelled',
     )
   )
+}
+
+const paymentOrder = computed(() => orderGroups.value.find((order) =>
+  order.payment_status === 'pending' &&
+  !order.payment_method &&
+  !order.payment_reference &&
+  !isCancelledSingleSession(order) &&
+  orderHasActive(order) &&
+  (!order.payment_due_at || Date.parse(order.payment_due_at) > now.value) &&
+  !!paymentSettingsByVenue.value[order.venue_id] &&
+  (registeredSession
+    ? order.registrations.some((item) => item.class_session_id === registeredSession && item.status === 'active')
+    : registeredOrders.has(order.order_id)),
+))
+
+async function goToPayment(method: 'bank-reference' | 'line-pay') {
+  const order = paymentOrder.value
+  if (!order) return
+  selectedTab.value = registeredSession ? 'single' : 'term'
+  await nextTick()
+  const target = document.getElementById(`${method}-${order.order_id}`)
+  if (!target) return
+  const details = target.closest('details')
+  if (details) details.open = true
+  target.focus({ preventScroll: true })
+  const section = method === 'line-pay' ? target.parentElement ?? target : target
+  section.scrollIntoView({ block: 'center' })
 }
 
 function canSelfCancelOrder(reg: (typeof orderGroups.value)[number]) {
@@ -341,6 +370,8 @@ onMounted(async () => {
   if (showRegistrationSuccess.value) {
     const query = { ...route.query }
     delete query.registered
+    delete query.orders
+    delete query.session
     await router.replace({ query })
   }
 
@@ -373,6 +404,28 @@ onUnmounted(() => clearInterval(clock))
     >
       <p class="font-semibold">✅ 報名成功！名額已為你保留。</p>
       <p class="mt-1 text-sm">請確認報名內容並完成付款。</p>
+      <div v-if="paymentOrder" class="mt-3 space-y-2">
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            class="min-h-11 rounded-lg bg-green-800 px-4 py-2 text-sm font-semibold text-white hover:bg-green-900"
+            @click="goToPayment('bank-reference')"
+          >
+            前往回報匯款
+          </button>
+          <p class="text-sm font-medium">匯款後請填末五碼並送出</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            class="min-h-11 rounded-lg border border-green-800 px-4 py-2 text-sm font-semibold hover:bg-green-100"
+            @click="goToPayment('line-pay')"
+          >
+            前往 LINE Pay 付款說明
+          </button>
+          <p class="text-sm font-medium">請依說明付款並登記</p>
+        </div>
+      </div>
     </div>
 
     <p v-if="loading" class="mt-4 text-sm text-gray-500">載入中...</p>
@@ -603,7 +656,7 @@ onUnmounted(() => clearInterval(clock))
                   你已提交付款資訊；如需取消報名，請聯絡老師協助處理。
                 </p>
 
-                <div v-if="!reg.single_prepay_line_only" class="mt-3">
+                <div class="mt-3">
                   <p class="font-medium text-gray-900">銀行轉帳</p>
 
                   <p class="mt-1 text-sm text-gray-700">
@@ -617,12 +670,13 @@ onUnmounted(() => clearInterval(clock))
                     帳號：{{ paymentSettingsByVenue[reg.venue_id]?.bank_account }}
                   </p>
 
-                  <label class="mt-3 block text-sm font-medium text-gray-700">
+                  <label :for="`bank-reference-${reg.order_id}`" class="mt-3 block text-sm font-medium text-gray-700">
                     匯款帳號末五碼
                   </label>
 
                   <div class="mt-1 flex gap-2">
                     <input
+                      :id="`bank-reference-${reg.order_id}`"
                       v-model="paymentReferenceByOrder[reg.order_id]"
                       inputmode="numeric"
                       maxlength="5"
@@ -659,6 +713,7 @@ onUnmounted(() => clearInterval(clock))
                     type="button"
                     class="mt-3 rounded border border-gray-900 px-4 py-2 text-sm font-medium text-gray-900 disabled:opacity-50"
                     :disabled="submittingOrderId === reg.order_id"
+                    :id="`line-pay-${reg.order_id}`"
                     @click="submitLinePay(reg)"
                   >
                     登記使用 LINE Pay

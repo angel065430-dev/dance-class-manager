@@ -95,9 +95,14 @@ async function bookSingleSession(option: SingleSessionOption) {
   singleMessage.value = ''
   try {
     await submitSingleSessionRegistration(option.session_id, option.prepay)
-    singleMessage.value = option.prepay
-      ? '名額已暫保留，請到「我的報名」付款並回報，逾期未回報將釋出名額。'
-      : '單堂報名成功，請於現場使用 LINE Pay。'
+    if (option.prepay) {
+      await router.push({
+        name: 'my-registrations',
+        query: { registered: '1', session: option.session_id },
+      })
+      return
+    }
+    singleMessage.value = '單堂報名成功，請於現場使用 LINE Pay。'
     singleSessions.value = await fetchOpenSingleSessionOptions()
   } catch (err) {
     singleMessage.value = err instanceof Error ? err.message : '單堂報名失敗'
@@ -186,7 +191,7 @@ async function handleSubmit() {
       selected.value = new Set()
       await router.push({
         name: 'my-registrations',
-        query: { registered: '1' },
+        query: { registered: '1', orders: result.value.order_ids },
       })
     }
   } catch (err) {
@@ -445,7 +450,7 @@ onMounted(loadClasses)
     <section v-if="!isAdmin" class="mt-8 border-t border-gray-200 pt-6">
       <h2 class="text-lg font-bold text-gray-900">單堂報名</h2>
       <p class="mt-1 text-sm text-gray-600">
-        一般單堂於課前 36 小時開放，加開課可提早報名，皆於課前 90 分鐘截止。各堂付款方式請見場次說明。
+        一般單堂於課前 36 小時開放，加開課可提早報名，皆於課前 90 分鐘截止。加開預付單堂於課前 3 小時起改採到場 LINE Pay。
       </p>
       <p v-if="singleMessage" class="mt-3 text-sm text-pink-700">{{ singleMessage }}</p>
       <ul class="mt-4 space-y-3">
@@ -465,7 +470,7 @@ onMounted(loadClasses)
           </p>
           <p v-if="option.prepay" class="mt-2 text-sm text-gray-700">
             {{ option.prepay_line_only
-              ? '限課前 LINE Pay，報名後 60 分鐘內付款並回報。'
+              ? '可銀行轉帳或課前 LINE Pay，報名後 60 分鐘內付款並回報。'
               : '可銀行轉帳或課前 LINE Pay，報名後 24 小時內付款並回報。' }}
             逾期未回報將釋出名額。
           </p>
