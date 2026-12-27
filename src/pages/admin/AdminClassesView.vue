@@ -4,6 +4,7 @@ import AdminClassSessionsPanel from '@/components/AdminClassSessionsPanel.vue'
 import AdminDailySessionAttendance from '@/components/AdminDailySessionAttendance.vue'
 import {
   createAdminClass,
+  deleteUnregisteredClass,
   fetchAdminClasses,
   fetchAdminTerms,
   fetchAdminVenues,
@@ -19,6 +20,8 @@ const loading = ref(true)
 const errorMessage = ref('')
 const saving = ref(false)
 const saveErrorMessage = ref('')
+const deletedClassMessage = ref('')
+const deletingClass = ref(false)
 const discountEnabled = ref(true)
 const discountTiers = ref<DiscountTier[]>([])
 const discountSaving = ref(false)
@@ -298,6 +301,28 @@ async function saveEditedClass() {
       err instanceof Error ? err.message : '更新期課失敗'
   } finally {
     saving.value = false
+  }
+}
+
+async function removeEditedClass() {
+  const course = classes.value.find((item) => item.id === editingClassId.value)
+  if (!course || saving.value || deletingClass.value) return
+  const label = [course.class_code, course.name].filter(Boolean).join('｜')
+  if (!window.confirm('確定永久刪除「' + label + '」及其課表？此操作無法復原。')) return
+
+  deletingClass.value = true
+  saveErrorMessage.value = ''
+  deletedClassMessage.value = ''
+  try {
+    await deleteUnregisteredClass(course.id)
+    classes.value = classes.value.filter((item) => item.id !== course.id)
+    if (managingSessionsClass.value?.id === course.id) closeSessionsPanel()
+    if (editingClassId.value === course.id) closeEditForm()
+    deletedClassMessage.value = '已刪除「' + label + '」。'
+  } catch (error) {
+    saveErrorMessage.value = error instanceof Error ? error.message : '無法刪除班級。'
+  } finally {
+    deletingClass.value = false
   }
 }
 
@@ -744,10 +769,18 @@ onMounted(async () => {
         {{ saveErrorMessage }}
       </p>
 
-      <div class="mt-5 flex justify-end">
+      <div class="mt-5 flex justify-between gap-3">
         <button
           type="button"
-          :disabled="saving"
+          :disabled="saving || deletingClass"
+          class="rounded border border-red-300 px-4 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
+          @click="removeEditedClass"
+        >
+          {{ deletingClass ? '刪除中...' : '刪除未報名班級' }}
+        </button>
+        <button
+          type="button"
+          :disabled="saving || deletingClass"
           class="rounded bg-gray-900 px-5 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
           @click="saveEditedClass"
         >
@@ -755,6 +788,8 @@ onMounted(async () => {
         </button>
       </div>
     </div>
+
+    <p v-if="deletedClassMessage" role="status" class="mt-4 text-sm text-green-700">{{ deletedClassMessage }}</p>
 
     <AdminDailySessionAttendance />
 
@@ -854,6 +889,7 @@ onMounted(async () => {
     </div>
   </section>
 </template>
+
 
 
 

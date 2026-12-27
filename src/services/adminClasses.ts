@@ -208,3 +208,18 @@ export async function updateAdminClass(
   if (error) throw error
   return data
 }
+
+export async function deleteUnregisteredClass(classId: string): Promise<void> {
+  const { error } = await supabase.rpc('rpc_admin_delete_unregistered_class', { p_class_id: classId })
+  if (!error) return
+  if (error.message === 'class_has_registration_history') {
+    throw new Error('這個班級已有報名紀錄，無法刪除。')
+  }
+  if (error.message === 'class_has_related_records') {
+    throw new Error('這個班級已有關聯紀錄，無法刪除。')
+  }
+  if (error.message === 'class_not_found') {
+    throw new Error('找不到這個班級，請重新整理。')
+  }
+  throw new Error('無法刪除班級，請稍後再試。')
+}
