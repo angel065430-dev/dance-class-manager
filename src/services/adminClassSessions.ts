@@ -183,12 +183,16 @@ export interface AdminMakeupCopay extends MakeupCopayPaymentReport {
   id: string
   name: string
   status: import('./leaveMakeup').MakeupCopayStatus
+  class_name?: string
+  start_at?: string
+  copay_report_due_at?: string | null
+  copay_expired?: boolean
 }
 
-export async function fetchAdminMakeupCopays(sessionId: string): Promise<AdminMakeupCopay[]> {
-  const { data, error } = await supabase.rpc('rpc_admin_list_session_makeup_copays', {
-    p_session_id: sessionId,
-  })
+export async function fetchAdminMakeupCopays(sessionId?: string): Promise<AdminMakeupCopay[]> {
+  const { data, error } = sessionId
+    ? await supabase.rpc('rpc_admin_list_session_makeup_copays', { p_session_id: sessionId })
+    : await supabase.rpc('rpc_admin_list_makeup_copays')
   if (error) throw error
   return data as AdminMakeupCopay[]
 }

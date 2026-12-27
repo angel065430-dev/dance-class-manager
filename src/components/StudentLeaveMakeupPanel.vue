@@ -281,7 +281,7 @@ onMounted(refresh)
                 {{ booking.class_name }}・{{ formatTime(booking.start_at) }}
               </p>
               <p>{{ bookingLabels[booking.status] }}・{{ booking.points }} 點</p>
-              <p v-if="booking.copay_status">{{ copayLabels[booking.copay_status] }}</p>
+              <p v-if="booking.copay_status">{{ booking.copay_expired ? '逾期未回報，已取消預約並退回點數。' : copayLabels[booking.copay_status] }}</p>
               <MakeupCopayPayment
                 v-if="booking.copay_status === 'unpaid'"
                 :id="`makeup-copay-${booking.id}`"

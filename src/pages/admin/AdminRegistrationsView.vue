@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AdminMakeupCopays from '@/components/AdminMakeupCopays.vue'
 import { computed, onMounted, ref } from 'vue'
 import {
   adminCancelPendingRegistration,
@@ -300,6 +301,7 @@ onMounted(loadRegistrations)
 <template>
   <section class="mx-auto max-w-6xl">
     <h1 class="text-xl font-bold text-gray-900">報名與付款管理</h1>
+    <AdminMakeupCopays />
 
     <p v-if="loading" class="mt-4 text-sm text-gray-500">載入中...</p>
     <p v-if="errorMessage" class="mt-4 text-sm text-red-600">{{ errorMessage }}</p>

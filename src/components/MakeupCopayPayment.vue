@@ -10,6 +10,9 @@ const reference = ref(props.booking.payment_reference ?? '')
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
+const time = new Intl.DateTimeFormat('zh-TW', {
+  timeZone: 'Asia/Taipei', dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23',
+})
 
 onMounted(async () => {
   try {
@@ -33,7 +36,12 @@ async function report(method: 'bank_transfer' | 'line_pay') {
   try {
     await reportMakeupCopay(props.booking.id, method, method === 'bank_transfer' ? lastFive : null)
     emit('reported')
-  } catch {
+  } catch (cause) {
+    if (typeof cause === 'object' && cause !== null && 'message' in cause
+      && cause.message === 'makeup_copay_report_closed') {
+      error.value = '已超過付款回報期限。'
+      return
+    }
     error.value = '回報未成功，請確認預約狀態及付款方式後再試。'
     emit('reported')
   } finally {
@@ -44,6 +52,9 @@ async function report(method: 'bank_transfer' | 'line_pay') {
 
 <template>
   <div class="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+    <p v-if="booking.copay_report_due_at && !booking.payment_method" class="font-medium">
+      請於 {{ time.format(new Date(booking.copay_report_due_at)) }} 前付款並回報，逾期將取消預約並退回點數。
+    </p>
     <p v-if="loading" role="status">載入付款方式中…</p>
     <template v-else-if="settings?.is_active && (settings.bank_account?.trim() || settings.line_pay_instructions?.trim())">
       <div v-if="settings.bank_account?.trim()" class="space-y-2">

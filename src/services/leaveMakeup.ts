@@ -33,6 +33,8 @@ export interface MakeupBooking extends Session, MakeupCopayPaymentReport {
   class_session_id: string
   id: string
   points: number
+  copay_report_due_at?: string | null
+  copay_expired?: boolean
   copay_status?: MakeupCopayStatus | null
   status: 'reserved' | 'cancelled' | 'used'
 }
