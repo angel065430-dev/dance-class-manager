@@ -372,7 +372,7 @@ onMounted(async () => {
 
     <div class="mt-6 rounded-lg border border-gray-200 bg-white p-5">
       <h2 class="font-bold text-gray-900">多堂期課優惠</h2>
-      <p class="mt-1 text-sm text-gray-500">同一期一次報名，套用符合的最高堂數門檻。100 代表原價。</p>
+      <p class="mt-1 text-sm text-gray-500">同一次報名，同一教室的開放期課可跨期合計，套用符合的最高堂數門檻。100 代表原價。</p>
       <label class="mt-4 flex items-center gap-2 text-sm">
         <input v-model="discountEnabled" type="checkbox" />
         啟用優惠
