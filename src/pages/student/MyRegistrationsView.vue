@@ -646,7 +646,7 @@ onUnmounted(() => clearInterval(clock))
               <template v-if="paymentSettingsByVenue[reg.venue_id]">
                 <p class="font-semibold text-gray-900">付款方式</p>
                 <p v-if="reg.payment_due_at && !reg.payment_method" class="mt-2 text-sm font-medium text-amber-900">
-                  請於 {{ new Date(reg.payment_due_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) }}（台北時間）前完成付款並回報，逾期未回報將釋出名額。
+                  請於 {{ new Date(reg.payment_due_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) }}（台北時間）前完成付款並回報。{{ item.registration_type === 'single_session' ? '逾期未回報將釋出名額。' : '逾期後請聯絡老師。' }}
                 </p>
 
                 <p
@@ -743,3 +743,4 @@ onUnmounted(() => clearInterval(clock))
     </template>
   </section>
 </template>
+

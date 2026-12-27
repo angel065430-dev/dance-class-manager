@@ -7,7 +7,7 @@
  * 失敗時不建立任何資料，可直接調整勾選後重新送出（重新送出一律使用
  * 新產生的 idempotency key）。
  */
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 import { fetchOpenClasses } from '@/services/classes'
@@ -17,6 +17,8 @@ import {
 } from '@/services/classSessions'
 import {
   submitFullTermRegistrations,
+  previewFullTermPrice,
+  type FullTermPricePreview,
   generateIdempotencyKey,
   fetchOpenSingleSessionOptions,
   submitSingleSessionRegistration,
@@ -42,6 +44,26 @@ const fullTermGroups = computed(() => [
 ])
 const sessionsByClass = ref<Record<string, PublicClassSession[]>>({})
 const selected = ref<Set<string>>(new Set())
+const termPrice = ref<FullTermPricePreview | null>(null)
+const termPriceError = ref(false)
+const termPriceRefresh = ref(0)
+const currency = new Intl.NumberFormat('zh-TW', { style: 'currency', currency: 'TWD', maximumFractionDigits: 0 })
+
+watch([selected, termPriceRefresh], async ([selection], _, onCleanup) => {
+  termPrice.value = null
+  termPriceError.value = false
+  if (!selection.size) return
+
+  let cancelled = false
+  onCleanup(() => { cancelled = true })
+  try {
+    const preview = await previewFullTermPrice([...selection])
+    if (!cancelled) termPrice.value = preview
+  } catch {
+    if (!cancelled) termPriceError.value = true
+  }
+})
+
 const loading = ref(true)
 const loadError = ref('')
 const submitting = ref(false)
@@ -176,7 +198,7 @@ function toggleSelect(classId: string) {
 }
 
 async function handleSubmit() {
-  if (selected.value.size === 0) return
+  if (selected.value.size === 0 || !termPrice.value) return
 
   submitting.value = true
   result.value = null
@@ -367,9 +389,22 @@ onMounted(loadClasses)
       v-if="isLoggedIn && !isAdmin && classes.length > 0"
       class="mt-6"
     >
+      <div v-if="selected.size > 0" class="mb-4 rounded border border-gray-200 p-4 text-sm" aria-live="polite">
+        <template v-if="termPrice">
+          <p>原價合計 {{ currency.format(termPrice.subtotal) }}</p>
+          <p>適用折扣 {{ termPrice.percentages.map((percent) => percent === 100 ? '原價' : `${percent} 折`).join('、') }}</p>
+          <p class="font-semibold">折後應付 {{ currency.format(termPrice.total) }}</p>
+          <p class="mt-2 text-gray-600">報名後 48 小時內完成付款並回報。</p>
+        </template>
+        <template v-else-if="termPriceError">
+          <p>目前無法試算金額。</p>
+          <button type="button" class="underline" @click="termPriceRefresh++">重新試算</button>
+        </template>
+        <p v-else>正在試算金額…</p>
+      </div>
       <button
         type="button"
-        :disabled="selected.size === 0 || submitting"
+        :disabled="!termPrice || submitting"
         class="rounded bg-gray-900 px-4 py-2 text-white disabled:opacity-50"
         @click="handleSubmit"
       >
@@ -501,5 +536,6 @@ onMounted(loadClasses)
     </section>
   </section>
 </template>
+
 
 

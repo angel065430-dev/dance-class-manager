@@ -1,5 +1,19 @@
 import { supabase } from '@/lib/supabaseClient'
 
+export interface FullTermPricePreview {
+  subtotal: number
+  total: number
+  percentages: number[]
+}
+
+export async function previewFullTermPrice(classIds: string[]): Promise<FullTermPricePreview> {
+  const { data, error } = await supabase.rpc('rpc_preview_full_term_price', { p_class_ids: classIds })
+  if (error) throw error
+  if (!data) throw new Error('無法試算期課金額')
+  return data
+}
+
+
 export async function adminConvertPaidSingleToTerm(id: string, balance: number, received: boolean) {
   const { error } = await supabase.rpc('rpc_admin_convert_paid_single_to_term', {
     p_registration_id: id,
@@ -286,3 +300,4 @@ export async function adminCancelPendingRegistration(registrationId: string): Pr
 
   if (error) throw error
 }
+

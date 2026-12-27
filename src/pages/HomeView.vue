@@ -66,7 +66,7 @@ const { isLoggedIn, isAdmin } = useAuth()
           </div>
 
           <p v-if="!isLoggedIn" class="mt-5 text-xs leading-5 text-gray-500">
-            第一次使用請先註冊；報名完成後，請於24小時內完成付款。
+            第一次使用請先註冊；期課報名完成後，請於 48 小時內完成付款並回報。
           </p>
         </div>
 
@@ -192,7 +192,7 @@ const { isLoggedIn, isAdmin } = useAuth()
           </span>
           <h3 class="mt-5 text-lg font-bold text-gray-900">確認並付款</h3>
           <p class="mt-2 text-sm leading-6 text-gray-600">
-            報名後請至「我的報名」確認資料，並於24小時內完成付款。
+            期課報名後請至「我的報名」確認資料，並於 48 小時內完成付款及回報。
           </p>
           <RouterLink
             to="/my-registrations"
@@ -226,3 +226,4 @@ const { isLoggedIn, isAdmin } = useAuth()
     </section>
   </div>
 </template>
+
