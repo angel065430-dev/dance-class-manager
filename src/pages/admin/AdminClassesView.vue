@@ -16,6 +16,21 @@ import { fetchRegistrationSettings, updateRegistrationSettings, type DiscountTie
 const venues = ref<Venue[]>([])
 const terms = ref<Term[]>([])
 const classes = ref<DanceClass[]>([])
+const sortedClasses = computed(() => [...classes.value].sort(compareWeeklySchedule))
+
+function earliestWeekday(weekdays: number[]) {
+  return weekdays.reduce(
+    (first, day) => Number.isInteger(day) && day >= 0 && day <= 6
+      ? Math.min(first, day === 0 ? 7 : day)
+      : first,
+    8,
+  )
+}
+
+function compareWeeklySchedule(a: DanceClass, b: DanceClass) {
+  return earliestWeekday(a.weekdays) - earliestWeekday(b.weekdays)
+    || a.start_time.localeCompare(b.start_time)
+}
 const loading = ref(true)
 const errorMessage = ref('')
 const saving = ref(false)
@@ -230,7 +245,6 @@ async function saveNewClass() {
     })
 
     classes.value.push(created)
-    classes.value.sort((a, b) => a.name.localeCompare(b.name, 'zh-TW'))
 
     showCreateForm.value = false
   } catch (err) {
@@ -841,7 +855,7 @@ onMounted(async () => {
         </thead>
 
         <tbody class="divide-y divide-gray-100">
-          <tr v-for="danceClass in classes" :key="danceClass.id">
+          <tr v-for="danceClass in sortedClasses" :key="danceClass.id">
             <td class="py-3 pr-4 font-medium text-gray-900">
               {{ danceClass.class_code ? `${danceClass.class_code}｜` : '' }}{{ danceClass.name }}
             </td>
