@@ -10,7 +10,7 @@ import {
   updateAdminClass,
 } from '@/services/adminClasses'
 import type { DanceClass, Term, Venue } from '@/types/database'
-import { fetchRegistrationSettings, updateRegistrationSettings } from '@/services/registrationSettings'
+import { fetchRegistrationSettings, updateRegistrationSettings, type DiscountTier } from '@/services/registrationSettings'
 
 const venues = ref<Venue[]>([])
 const terms = ref<Term[]>([])
@@ -20,8 +20,7 @@ const errorMessage = ref('')
 const saving = ref(false)
 const saveErrorMessage = ref('')
 const discountEnabled = ref(true)
-const discountMinClasses = ref(2)
-const discountPercent = ref(96)
+const discountTiers = ref<DiscountTier[]>([])
 const discountSaving = ref(false)
 const discountMessage = ref('')
 const discountError = ref('')
@@ -305,20 +304,23 @@ async function saveEditedClass() {
 async function saveDiscountSettings() {
   discountMessage.value = ''
   discountError.value = ''
-  if (discountMinClasses.value < 2 || discountPercent.value <= 0 || discountPercent.value > 100) {
-    discountError.value = '最低堂數至少 2 堂，折扣百分比需大於 0 且不超過 100。'
+  const thresholds = new Set(discountTiers.value.map((tier) => tier.minimum))
+  if (thresholds.size !== discountTiers.value.length || discountTiers.value.some((tier) =>
+    !Number.isInteger(tier.minimum) || tier.minimum < 2 || tier.minimum > 2147483647 ||
+    !Number.isFinite(tier.percent) || tier.percent < 0.01 || tier.percent > 100 ||
+    tier.percent !== Number(tier.percent.toFixed(2))
+  )) {
+    discountError.value = '堂數至少 2 堂且不可重複，折扣介於 0.01 至 100，最多兩位小數。'
     return
   }
   discountSaving.value = true
   try {
     const saved = await updateRegistrationSettings({
       enabled: discountEnabled.value,
-      min_full_term_classes: discountMinClasses.value,
-      full_term_discount_percent: discountPercent.value,
+      full_term_discount_tiers: [...discountTiers.value].sort((a, b) => a.minimum - b.minimum),
     })
     discountEnabled.value = saved.enabled
-    discountMinClasses.value = saved.min_full_term_classes
-    discountPercent.value = saved.full_term_discount_percent
+    discountTiers.value = saved.full_term_discount_tiers
     discountMessage.value = '多堂期課優惠設定已儲存。'
   } catch (err) {
     discountError.value = err instanceof Error ? err.message : '優惠設定儲存失敗'
@@ -340,8 +342,7 @@ onMounted(async () => {
     terms.value = termRows
     classes.value = classRows
     discountEnabled.value = discountSettings.enabled
-    discountMinClasses.value = discountSettings.min_full_term_classes
-    discountPercent.value = discountSettings.full_term_discount_percent
+    discountTiers.value = discountSettings.full_term_discount_tiers
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : '期課資料載入失敗'
   } finally {
@@ -371,21 +372,23 @@ onMounted(async () => {
 
     <div class="mt-6 rounded-lg border border-gray-200 bg-white p-5">
       <h2 class="font-bold text-gray-900">多堂期課優惠</h2>
-      <p class="mt-1 text-sm text-gray-500">同一期、同一次報名達最低堂數時，由後端自動套用折扣。</p>
-      <div class="mt-4 grid gap-4 md:grid-cols-3">
-        <label class="flex items-center gap-2 text-sm">
-          <input v-model="discountEnabled" type="checkbox" />
-          <span>啟用優惠</span>
+      <p class="mt-1 text-sm text-gray-500">同一期一次報名，套用符合的最高堂數門檻。100 代表原價。</p>
+      <label class="mt-4 flex items-center gap-2 text-sm">
+        <input v-model="discountEnabled" type="checkbox" />
+        啟用優惠
+      </label>
+      <div v-for="(tier, index) in discountTiers" :key="index" class="mt-3 flex flex-wrap items-end gap-3">
+        <label class="text-sm">
+          <span class="mb-1 block">最低期課堂數</span>
+          <input v-model.number="tier.minimum" type="number" min="2" step="1" class="w-28 rounded border border-gray-300 px-3 py-2" />
         </label>
         <label class="text-sm">
-          <span class="mb-1 block text-gray-600">最低期課堂數</span>
-          <input v-model.number="discountMinClasses" type="number" min="2" class="w-full rounded border border-gray-300 px-3 py-2" />
+          <span class="mb-1 block">折扣（98 = 98 折）</span>
+          <input v-model.number="tier.percent" type="number" min="0.01" max="100" step="0.01" class="w-28 rounded border border-gray-300 px-3 py-2" />
         </label>
-        <label class="text-sm">
-          <span class="mb-1 block text-gray-600">折扣百分比（96 = 96 折）</span>
-          <input v-model.number="discountPercent" type="number" min="1" max="100" step="0.01" class="w-full rounded border border-gray-300 px-3 py-2" />
-        </label>
+        <button type="button" :disabled="discountSaving" class="rounded border px-3 py-2 text-sm" @click="discountTiers.splice(index, 1)">移除</button>
       </div>
+      <button type="button" :disabled="discountSaving" class="mt-3 block rounded border px-3 py-2 text-sm" @click="discountTiers.push({ minimum: 2, percent: 100 })">新增優惠級距</button>
       <p v-if="discountMessage" class="mt-3 text-sm text-green-700">{{ discountMessage }}</p>
       <p v-if="discountError" class="mt-3 text-sm text-red-600">{{ discountError }}</p>
       <button type="button" :disabled="discountSaving" class="mt-4 rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50" @click="saveDiscountSettings">

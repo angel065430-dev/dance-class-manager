@@ -1,19 +1,23 @@
 import { supabase } from '@/lib/supabaseClient'
 
+export interface DiscountTier {
+  minimum: number
+  percent: number
+}
+
 export interface RegistrationSettings {
   enabled: boolean
-  min_full_term_classes: number
-  full_term_discount_percent: number
+  full_term_discount_tiers: DiscountTier[]
 }
 
 export async function fetchRegistrationSettings(): Promise<RegistrationSettings> {
   const { data, error } = await supabase
     .from('registration_settings')
-    .select('enabled, min_full_term_classes, full_term_discount_percent')
+    .select('enabled, full_term_discount_tiers')
     .eq('id', 1)
     .single()
   if (error) throw error
-  return { ...data, full_term_discount_percent: Number(data.full_term_discount_percent) }
+  return data
 }
 
 export async function updateRegistrationSettings(input: RegistrationSettings): Promise<RegistrationSettings> {
@@ -21,8 +25,8 @@ export async function updateRegistrationSettings(input: RegistrationSettings): P
     .from('registration_settings')
     .update({ ...input, updated_at: new Date().toISOString() })
     .eq('id', 1)
-    .select('enabled, min_full_term_classes, full_term_discount_percent')
+    .select('enabled, full_term_discount_tiers')
     .single()
   if (error) throw error
-  return { ...data, full_term_discount_percent: Number(data.full_term_discount_percent) }
+  return data
 }
