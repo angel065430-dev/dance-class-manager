@@ -44,13 +44,32 @@ const taipeiOpeningTime = new Intl.DateTimeFormat('zh-TW', {
   hourCycle: 'h23',
 })
 const hasBookableFullTerm = computed(() => classes.value.some(canRegisterFullTerm))
+// Weekdays use 0=Sunday, 1=Monday ... 6=Saturday in the database.
+function earliestWeekday(weekdays: number[]) {
+  return weekdays.reduce(
+    (first, day) => Number.isInteger(day) && day >= 0 && day <= 6
+      ? Math.min(first, day === 0 ? 7 : day)
+      : first,
+    8,
+  )
+}
+
+function compareWeeklySchedule(a: ClassWithAvailability, b: ClassWithAvailability) {
+  return earliestWeekday(a.weekdays) - earliestWeekday(b.weekdays)
+    || a.start_time.localeCompare(b.start_time)
+}
+
 const fullTermGroups = computed(() => [
   {
     closed: false,
     classes: classes.value.filter((cls) => cls.is_open_for_registration)
-      .sort((a, b) => Number(canRegisterFullTerm(b)) - Number(canRegisterFullTerm(a))),
+      .sort(compareWeeklySchedule),
   },
-  { closed: true, classes: classes.value.filter((cls) => !cls.is_open_for_registration) },
+  {
+    closed: true,
+    classes: classes.value.filter((cls) => !cls.is_open_for_registration)
+      .sort(compareWeeklySchedule),
+  },
 ])
 const sessionsByClass = ref<Record<string, PublicClassSession[]>>({})
 const selected = ref<Set<string>>(new Set())
