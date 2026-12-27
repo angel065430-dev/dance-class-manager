@@ -55,6 +55,7 @@ const editClass = ref({
   single_session_opens_at: '',
   single_session_price: null as number | null,
   makeup_points: null as number | string | null,
+  full_term_registration_opens_at: '',
   is_open_for_registration: false,
   is_active: true,
 })
@@ -75,6 +76,7 @@ const newClass = ref({
   single_session_opens_at: '',
   single_session_price: null as number | null,
   makeup_points: null as number | string | null,
+  full_term_registration_opens_at: '',
   is_open_for_registration: false,
   is_active: true,
 })
@@ -145,6 +147,9 @@ function openEditForm(danceClass: DanceClass) {
       : '',
     single_session_price: danceClass.single_session_price,
     makeup_points: danceClass.makeup_point_units == null ? null : danceClass.makeup_point_units / 2,
+    full_term_registration_opens_at: danceClass.full_term_registration_opens_at
+      ? new Date(Date.parse(danceClass.full_term_registration_opens_at) + 8 * 3600000).toISOString().slice(0, 16)
+      : '',
     is_open_for_registration: danceClass.is_open_for_registration,
     is_active: danceClass.is_active,
   }
@@ -217,6 +222,9 @@ async function saveNewClass() {
         : null,
       makeup_point_units: makeupUnits(newClass.value.makeup_points),
       single_session_price: Number.isFinite(newClass.value.single_session_price) ? newClass.value.single_session_price : null,
+      full_term_registration_opens_at: newClass.value.full_term_registration_opens_at
+        ? new Date(newClass.value.full_term_registration_opens_at + ':00+08:00').toISOString()
+        : null,
       is_open_for_registration: newClass.value.is_open_for_registration,
       is_active: newClass.value.is_active,
     })
@@ -285,6 +293,9 @@ async function saveEditedClass() {
         : null,
       makeup_point_units: makeupUnits(editClass.value.makeup_points),
       single_session_price: Number.isFinite(editClass.value.single_session_price) ? editClass.value.single_session_price : null,
+      full_term_registration_opens_at: editClass.value.full_term_registration_opens_at
+        ? new Date(editClass.value.full_term_registration_opens_at + ':00+08:00').toISOString()
+        : null,
       is_open_for_registration: editClass.value.is_open_for_registration,
       is_active: editClass.value.is_active,
     })
@@ -546,6 +557,10 @@ onMounted(async () => {
           />
           開放期課報名
         </label>
+        <label class="flex flex-wrap items-center gap-2">
+          期課開放時間（台北時間，留空即時開放）
+          <input v-model="newClass.full_term_registration_opens_at" type="datetime-local" step="60" class="rounded border border-gray-300 px-2 py-1" />
+        </label>
         <label class="flex items-center gap-2">
           <input v-model="newClass.single_session_enabled" type="checkbox" />
           允許單堂報名
@@ -724,6 +739,10 @@ onMounted(async () => {
           />
           開放期課報名
         </label>
+        <label class="flex flex-wrap items-center gap-2">
+          期課開放時間（台北時間，留空即時開放）
+          <input v-model="editClass.full_term_registration_opens_at" type="datetime-local" step="60" class="rounded border border-gray-300 px-2 py-1" />
+        </label>
         <label class="flex items-center gap-2">
           <input v-model="editClass.single_session_enabled" type="checkbox" />
           允許單堂報名
@@ -856,7 +875,7 @@ onMounted(async () => {
                     : 'text-gray-500'
                 "
               >
-                {{ danceClass.is_open_for_registration ? '開放報名' : '未開放' }}
+                {{ !danceClass.is_open_for_registration ? '未開放' : danceClass.full_term_registration_opens_at && Date.parse(danceClass.full_term_registration_opens_at) > Date.now() ? '預約開放' : '開放報名' }}
               </span>
               <p class="mt-1 text-xs text-gray-600">
                 {{ danceClass.single_session_enabled ? `單堂 ${formatPrice(danceClass.single_session_price ?? 0)}` : '單堂未開放' }}
@@ -889,6 +908,7 @@ onMounted(async () => {
     </div>
   </section>
 </template>
+
 
 
 

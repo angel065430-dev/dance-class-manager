@@ -7,7 +7,7 @@
  * 失敗時不建立任何資料，可直接調整勾選後重新送出（重新送出一律使用
  * 新產生的 idempotency key）。
  */
-import { computed, ref, onMounted, watch } from 'vue'
+import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 import { fetchOpenClasses } from '@/services/classes'
@@ -33,6 +33,16 @@ const { isLoggedIn, isAdmin } = useAuth()
 const router = useRouter()
 
 const classes = ref<ClassWithAvailability[]>([])
+const now = ref(Date.now())
+let openingClock: ReturnType<typeof setInterval> | undefined
+const taipeiOpeningTime = new Intl.DateTimeFormat('zh-TW', {
+  timeZone: 'Asia/Taipei',
+  month: 'numeric',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
 const hasBookableFullTerm = computed(() => classes.value.some(canRegisterFullTerm))
 const fullTermGroups = computed(() => [
   {
@@ -179,8 +189,13 @@ function cancelledSessions(classId: string) {
   )
 }
 
+function isScheduledFullTerm(cls: ClassWithAvailability) {
+  return cls.is_open_for_registration && !!cls.full_term_registration_opens_at &&
+    Date.parse(cls.full_term_registration_opens_at) > now.value
+}
+
 function canRegisterFullTerm(cls: ClassWithAvailability) {
-  return cls.is_open_for_registration && cls.remaining_seats !== 0
+  return cls.is_open_for_registration && !isScheduledFullTerm(cls) && cls.remaining_seats !== 0
 }
 
 function toggleSelect(classId: string) {
@@ -231,7 +246,11 @@ async function handleSubmit() {
   }
 }
 
-onMounted(loadClasses)
+onMounted(() => {
+  openingClock = setInterval(() => { now.value = Date.now() }, 1000)
+  void loadClasses()
+})
+onUnmounted(() => clearInterval(openingClock))
 </script>
 
 <template>
@@ -256,7 +275,7 @@ onMounted(loadClasses)
     </p>
 
     <p v-if="!loading && !loadError && !hasBookableFullTerm" class="mt-4 text-sm text-gray-500">
-      目前沒有開放報名的期課
+      目前沒有可報名的期課
     </p>
 
     <template v-if="!loading">
@@ -292,6 +311,9 @@ onMounted(loadClasses)
               </span>
               <span v-if="!cls.is_open_for_registration" class="font-medium text-amber-800">
                 期課報名已截止
+              </span>
+              <span v-else-if="isScheduledFullTerm(cls) && cls.full_term_registration_opens_at" class="font-medium text-amber-800">
+                {{ taipeiOpeningTime.format(new Date(cls.full_term_registration_opens_at)) }} 開放報名（台北時間）
               </span>
               <span v-else-if="cls.remaining_seats === 0" class="font-medium text-red-700">
                 已額滿
@@ -536,6 +558,7 @@ onMounted(loadClasses)
     </section>
   </section>
 </template>
+
 
 
 

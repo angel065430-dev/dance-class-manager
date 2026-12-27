@@ -15,7 +15,7 @@ export async function fetchOpenClasses(): Promise<ClassWithAvailability[]> {
       `
       id, venue_id, term_id, name, class_code, weekdays, start_time, end_time, capacity,
       business_mode, full_term_price, single_session_price,
-      default_base_makeup_capacity, is_open_for_registration, is_active,
+      default_base_makeup_capacity, full_term_registration_opens_at, is_open_for_registration, is_active,
       venues ( name, address ),
       terms ( name )
     `,
@@ -54,6 +54,7 @@ export async function fetchOpenClasses(): Promise<ClassWithAvailability[]> {
         full_term_price: row.full_term_price,
         single_session_price: row.single_session_price,
         default_base_makeup_capacity: row.default_base_makeup_capacity,
+        full_term_registration_opens_at: row.full_term_registration_opens_at,
         is_open_for_registration: row.is_open_for_registration,
         is_active: row.is_active,
         venue_name: venue?.name ?? '',
@@ -67,3 +68,4 @@ export async function fetchOpenClasses(): Promise<ClassWithAvailability[]> {
 
   return withSeats
 }
+

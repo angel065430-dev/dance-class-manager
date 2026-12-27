@@ -18,6 +18,7 @@ export interface CreateAdminClassInput {
   single_session_opens_at?: string | null
   makeup_point_units?: number | null
   default_base_makeup_capacity?: number
+  full_term_registration_opens_at?: string | null
   is_open_for_registration?: boolean
   is_active?: boolean
 }
@@ -42,6 +43,7 @@ export interface UpdateAdminClassInput {
   single_session_opens_at?: string | null
   makeup_point_units?: number | null
   default_base_makeup_capacity?: number
+  full_term_registration_opens_at?: string | null
   is_open_for_registration: boolean
   is_active: boolean
 }
@@ -88,6 +90,7 @@ export async function fetchAdminClasses(): Promise<DanceClass[]> {
       single_session_opens_at,
       makeup_point_units,
       default_base_makeup_capacity,
+      full_term_registration_opens_at,
       is_open_for_registration,
       is_active
     `)
@@ -119,6 +122,7 @@ export async function createAdminClass(input: CreateAdminClassInput): Promise<Da
       single_session_opens_at: input.single_session_opens_at ?? null,
       makeup_point_units: input.makeup_point_units ?? null,
       default_base_makeup_capacity: input.default_base_makeup_capacity ?? 0,
+      full_term_registration_opens_at: input.full_term_registration_opens_at,
       is_open_for_registration: input.is_open_for_registration ?? false,
       is_active: input.is_active ?? true,
     })
@@ -141,6 +145,7 @@ export async function createAdminClass(input: CreateAdminClassInput): Promise<Da
       single_session_opens_at,
       makeup_point_units,
       default_base_makeup_capacity,
+      full_term_registration_opens_at,
       is_open_for_registration,
       is_active
     `)
@@ -177,6 +182,7 @@ export async function updateAdminClass(
       single_session_opens_at: input.single_session_opens_at ?? null,
       makeup_point_units: input.makeup_point_units ?? null,
       default_base_makeup_capacity: input.default_base_makeup_capacity ?? 0,
+      full_term_registration_opens_at: input.full_term_registration_opens_at,
       is_open_for_registration: input.is_open_for_registration,
       is_active: input.is_active,
     })
@@ -200,6 +206,7 @@ export async function updateAdminClass(
       single_session_opens_at,
       makeup_point_units,
       default_base_makeup_capacity,
+      full_term_registration_opens_at,
       is_open_for_registration,
       is_active
     `)
@@ -223,3 +230,4 @@ export async function deleteUnregisteredClass(classId: string): Promise<void> {
   }
   throw new Error('無法刪除班級，請稍後再試。')
 }
+

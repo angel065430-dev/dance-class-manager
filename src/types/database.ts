@@ -66,6 +66,7 @@ export interface DanceClass {
   single_session_opens_at?: string | null
   makeup_point_units?: number | null
   default_base_makeup_capacity: number
+  full_term_registration_opens_at?: string | null
   is_open_for_registration: boolean
   is_active: boolean
 }
@@ -142,5 +143,6 @@ export interface SubmitRegistrationsResult {
   registration_ids: string[]
   classes?: Array<{ class_id: string; class_name: string; registration_id: string }>
 }
+
 
 
