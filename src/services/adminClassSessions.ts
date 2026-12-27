@@ -1,3 +1,4 @@
+import type { MakeupCopayPaymentReport } from './leaveMakeup'
 ﻿import { supabase } from '@/lib/supabaseClient'
 
 export type ClassSessionStatus = 'scheduled' | 'cancelled'
@@ -178,7 +179,7 @@ export async function updateAdminClassSessionTime(
   return data as AdminClassSession
 }
 
-export interface AdminMakeupCopay {
+export interface AdminMakeupCopay extends MakeupCopayPaymentReport {
   id: string
   name: string
   status: import('./leaveMakeup').MakeupCopayStatus

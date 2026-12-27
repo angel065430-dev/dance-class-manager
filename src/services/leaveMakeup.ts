@@ -24,7 +24,12 @@ export interface MakeupSession extends Session {
 }
 export type MakeupCopayStatus = 'unpaid' | 'paid' | 'cancelled' | 'refund_due' | 'refunded'
 
-export interface MakeupBooking extends Session {
+export interface MakeupCopayPaymentReport {
+  payment_method?: 'bank_transfer' | 'line_pay' | null
+  payment_reference?: string | null
+}
+
+export interface MakeupBooking extends Session, MakeupCopayPaymentReport {
   class_session_id: string
   id: string
   points: number
@@ -67,13 +72,14 @@ export async function reserveSessionMakeup(
   sessionId: string,
   requestKey: string,
   copay = false,
-): Promise<void> {
+): Promise<string> {
   const rpc = copay ? 'rpc_reserve_session_makeup_with_copay' : 'rpc_reserve_session_makeup'
-  const { error } = await supabase.rpc(rpc, {
+  const { data, error } = await supabase.rpc(rpc, {
     p_session_id: sessionId,
     p_request_key: requestKey,
   })
   if (error) throw error
+  return data as string
 }
 export async function cancelSessionMakeup(bookingId: string): Promise<void> {
   const { error } = await supabase.rpc('rpc_cancel_session_makeup', { p_booking_id: bookingId })
@@ -81,3 +87,16 @@ export async function cancelSessionMakeup(bookingId: string): Promise<void> {
 }
 
 
+
+export async function reportMakeupCopay(
+  bookingId: string,
+  method: NonNullable<MakeupCopayPaymentReport['payment_method']>,
+  reference: string | null,
+): Promise<void> {
+  const { error } = await supabase.rpc('rpc_report_makeup_copay', {
+    p_booking_id: bookingId,
+    p_method: method,
+    p_reference: reference,
+  })
+  if (error) throw error
+}

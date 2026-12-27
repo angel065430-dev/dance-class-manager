@@ -127,7 +127,13 @@ onMounted(async () => {
         </p>
         <ul v-else class="divide-y divide-gray-100 text-sm">
           <li v-for="copay in copays" :key="copay.id" class="flex flex-wrap items-center gap-2 py-2">
-            <span>{{ copay.name }}・{{ copayLabels[copay.status] }}</span>
+            <span>
+              {{ copay.name }}・{{ copayLabels[copay.status] }}
+              <template v-if="copay.payment_method === 'bank_transfer'">
+                ・匯款末五碼 {{ copay.payment_reference }}
+              </template>
+              <template v-else-if="copay.payment_method === 'line_pay'">・LINE Pay 已登記</template>
+            </span>
             <button
               v-if="copay.status === 'unpaid' || copay.status === 'cancelled' || copay.status === 'refund_due'"
               type="button"

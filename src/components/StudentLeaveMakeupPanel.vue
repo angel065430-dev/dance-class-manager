@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
+import MakeupCopayPayment from '@/components/MakeupCopayPayment.vue'
 import SessionDoorCode from '@/components/SessionDoorCode.vue'
 import {
   cancelSessionMakeup,
@@ -93,7 +94,7 @@ function groupMakeupSessions(sessions: MakeupSession[]) {
 }
 
 const copayLabels = {
-  unpaid: '補差額 NT$150 待付款，請聯絡老師確認付款方式。',
+  unpaid: '補差額 NT$150 待付款',
   paid: '補差額 NT$150 已收款',
   cancelled: '補差額已取消，無需付款。',
   refund_due: '補差額 NT$150 待老師退款',
@@ -176,17 +177,24 @@ function withdrawLeave(session: LeaveSession) {
   })
 }
 
-function reserve(session: MakeupSession) {
+async function reserve(session: MakeupSession) {
   const copay = canUseCopay(session) === true
   if (copay && !window.confirm(
     `這堂會扣除 ${session.eligible_points} 點，另需付 NT$150。確定預約？`,
   )) return
-  return run(async () => {
+  let bookingId: string | undefined
+  await run(async () => {
     const key = requestKeys.get(session.session_id) ?? crypto.randomUUID()
     requestKeys.set(session.session_id, key)
-    await reserveSessionMakeup(session.session_id, key, copay)
+    bookingId = await reserveSessionMakeup(session.session_id, key, copay)
     return '補課預約成功。'
   })
+  if (copay && bookingId) {
+    await nextTick()
+    const payment = document.getElementById(`makeup-copay-${bookingId}`)
+    payment?.scrollIntoView({ block: 'center' })
+    payment?.focus({ preventScroll: true })
+  }
 }
 
 function cancel(booking: MakeupBooking) {
@@ -274,6 +282,15 @@ onMounted(refresh)
               </p>
               <p>{{ bookingLabels[booking.status] }}・{{ booking.points }} 點</p>
               <p v-if="booking.copay_status">{{ copayLabels[booking.copay_status] }}</p>
+              <MakeupCopayPayment
+                v-if="booking.copay_status === 'unpaid'"
+                :id="`makeup-copay-${booking.id}`"
+                tabindex="-1"
+                :booking="booking"
+                :venue-id="scope.venue_id"
+                :disabled="busy"
+                @reported="refresh"
+              />
               <SessionDoorCode
                 v-if="booking.status !== 'cancelled' && doorCodeVenueIds.includes(scope.venue_id)"
                 :session-id="booking.class_session_id"
