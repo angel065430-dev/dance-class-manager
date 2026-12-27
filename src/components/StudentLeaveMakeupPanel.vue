@@ -63,6 +63,7 @@ const actionErrors: Record<string, string> = {
   term_leave_closed: '已過請假截止時間。',
   makeup_reservation_closed: '已過補課預約截止時間。',
   makeup_booking_disabled: '此教室尚未開放補課預約。',
+  makeup_copay_not_available: '這堂的有效點數或補差額資格已有變動，請重新確認。',
   makeup_cancellation_closed: '已過補課取消截止時間。',
   session_capacity_full: '這堂課剛好額滿，未扣點。',
   insufficient_makeup_points: '同場地且在這堂補課日期仍有效的點數不足。',
@@ -91,9 +92,23 @@ function groupMakeupSessions(sessions: MakeupSession[]) {
   return groups
 }
 
+const copayLabels = {
+  unpaid: '補差額 NT$150 待付款，請聯絡老師確認付款方式。',
+  paid: '補差額 NT$150 已收款',
+  cancelled: '補差額已取消，無需付款。',
+  refund_due: '補差額 NT$150 待老師退款',
+  refunded: '補差額 NT$150 已退款',
+}
+
+function canUseCopay(session: MakeupSession) {
+  return session.venue_allows_copay && session.eligible_points > 0
+    && session.points - session.eligible_points === 0.5
+}
+
 function makeupButtonLabel(session: MakeupSession, availablePoints: number) {
   if (session.seats < 1) return '已額滿'
   if (session.eligible_points >= session.points) return '預約補課'
+  if (canUseCopay(session)) return '補差額 NT$150 並預約'
   return availablePoints >= session.points ? '此堂上課日超過點數有效期限' : '此堂有效點數不足'
 }
 
@@ -162,10 +177,14 @@ function withdrawLeave(session: LeaveSession) {
 }
 
 function reserve(session: MakeupSession) {
+  const copay = canUseCopay(session) === true
+  if (copay && !window.confirm(
+    `這堂會扣除 ${session.eligible_points} 點，另需付 NT$150。確定預約？`,
+  )) return
   return run(async () => {
     const key = requestKeys.get(session.session_id) ?? crypto.randomUUID()
     requestKeys.set(session.session_id, key)
-    await reserveSessionMakeup(session.session_id, key)
+    await reserveSessionMakeup(session.session_id, key, copay)
     return '補課預約成功。'
   })
 }
@@ -254,6 +273,7 @@ onMounted(refresh)
                 {{ booking.class_name }}・{{ formatTime(booking.start_at) }}
               </p>
               <p>{{ bookingLabels[booking.status] }}・{{ booking.points }} 點</p>
+              <p v-if="booking.copay_status">{{ copayLabels[booking.copay_status] }}</p>
               <SessionDoorCode
                 v-if="booking.status !== 'cancelled' && doorCodeVenueIds.includes(scope.venue_id)"
                 :session-id="booking.class_session_id"
@@ -299,7 +319,7 @@ onMounted(refresh)
               <p class="text-gray-600">預約／取消截止 {{ formatTime(session.cutoff) }}</p>
               <button
                 type="button"
-                :disabled="busy || session.seats < 1 || session.eligible_points < session.points"
+                :disabled="busy || session.seats < 1 || (session.eligible_points < session.points && !canUseCopay(session))"
                 class="min-h-11 rounded border border-gray-300 px-4 disabled:opacity-50"
                 @click="reserve(session)"
               >

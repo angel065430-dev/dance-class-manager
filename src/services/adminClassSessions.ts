@@ -177,3 +177,28 @@ export async function updateAdminClassSessionTime(
   if (!data) throw new Error('這堂的資料已變更，請重新載入後再試。')
   return data as AdminClassSession
 }
+
+export interface AdminMakeupCopay {
+  id: string
+  name: string
+  status: import('./leaveMakeup').MakeupCopayStatus
+}
+
+export async function fetchAdminMakeupCopays(sessionId: string): Promise<AdminMakeupCopay[]> {
+  const { data, error } = await supabase.rpc('rpc_admin_list_session_makeup_copays', {
+    p_session_id: sessionId,
+  })
+  if (error) throw error
+  return data as AdminMakeupCopay[]
+}
+
+export async function recordAdminMakeupCopay(
+  bookingId: string,
+  action: 'receive' | 'refund',
+): Promise<void> {
+  const { error } = await supabase.rpc('rpc_admin_record_makeup_copay', {
+    p_booking_id: bookingId,
+    p_action: action,
+  })
+  if (error) throw error
+}

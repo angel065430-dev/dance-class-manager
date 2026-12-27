@@ -20,11 +20,15 @@ export interface MakeupSession extends Session {
   points: number
   seats: number
   eligible_points: number
+  venue_allows_copay?: boolean
 }
+export type MakeupCopayStatus = 'unpaid' | 'paid' | 'cancelled' | 'refund_due' | 'refunded'
+
 export interface MakeupBooking extends Session {
   class_session_id: string
   id: string
   points: number
+  copay_status?: MakeupCopayStatus | null
   status: 'reserved' | 'cancelled' | 'used'
 }
 export interface LeaveMakeupScope {
@@ -59,8 +63,13 @@ export async function withdrawSessionLeave(grantId: number): Promise<void> {
   const { error } = await supabase.rpc('rpc_withdraw_term_session_leave', { p_grant_id: grantId })
   if (error) throw error
 }
-export async function reserveSessionMakeup(sessionId: string, requestKey: string): Promise<void> {
-  const { error } = await supabase.rpc('rpc_reserve_session_makeup', {
+export async function reserveSessionMakeup(
+  sessionId: string,
+  requestKey: string,
+  copay = false,
+): Promise<void> {
+  const rpc = copay ? 'rpc_reserve_session_makeup_with_copay' : 'rpc_reserve_session_makeup'
+  const { error } = await supabase.rpc(rpc, {
     p_session_id: sessionId,
     p_request_key: requestKey,
   })
