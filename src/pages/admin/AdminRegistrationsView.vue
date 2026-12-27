@@ -90,7 +90,9 @@ const classOptions = computed(() =>
 
 const orderGroups = computed(() => groupRowsByOrder(registrations.value))
 
-const filteredRegistrations = computed(() => {
+const showCancelled = ref(false)
+
+const matchingRegistrations = computed(() => {
   return orderGroups.value.filter((r) => {
     if (classFilter.value && !r.registrations.some((item) => item.class_id === classFilter.value)) return false
 
@@ -105,6 +107,11 @@ const filteredRegistrations = computed(() => {
     return true
   })
 })
+
+const cancelledCount = computed(() => matchingRegistrations.value.filter((reg) => !orderHasActive(reg)).length)
+const filteredRegistrations = computed(() => showCancelled.value
+  ? matchingRegistrations.value
+  : matchingRegistrations.value.filter(orderHasActive))
 
 function orderHasActive(reg: AdminOrderGroup) {
   return reg.registrations.some((item) => item.status === 'active')
@@ -124,6 +131,7 @@ function showPaymentDeadline(reg: AdminOrderGroup) {
 }
 
 function paymentStatusLabel(reg: AdminOrderGroup) {
+  if (reg.payment_status === 'pending' && !canCollectPayment(reg)) return registrationStatusLabel(reg)
   if (reg.payment_status === 'pending' && reg.payment_method === 'line_pay_on_site' &&
       canCollectPayment(reg)) return '現場待付款'
   return PAYMENT_STATUS_TEXT[reg.payment_status] ?? reg.payment_status
@@ -324,6 +332,15 @@ onMounted(loadRegistrations)
         placeholder="搜尋中文本名、LINE 顯示名字、手機或末五碼"
         class="rounded border border-gray-300 px-3 py-2 text-sm"
       />
+      <button
+        v-if="cancelledCount"
+        type="button"
+        class="rounded border border-gray-300 px-3 py-2 text-sm"
+        :aria-pressed="showCancelled"
+        @click="showCancelled = !showCancelled"
+      >
+        {{ showCancelled ? '隱藏已取消報名' : `顯示已取消報名（${cancelledCount}）` }}
+      </button>
     </div>
 
     <div v-if="!loading && !errorMessage" class="mt-4">
@@ -346,7 +363,7 @@ onMounted(loadRegistrations)
               :class="
                 reg.payment_status === 'paid'
                   ? 'bg-green-50 text-green-700'
-                  : 'bg-amber-50 text-amber-700'
+                  : canCollectPayment(reg) ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-600'
               "
             >
               {{ paymentStatusLabel(reg) }}
@@ -418,7 +435,7 @@ onMounted(loadRegistrations)
               </div>
               <p
                 class="mt-2 text-right text-xs font-bold"
-                :class="isPaymentOverdue(reg) ? 'text-red-700' : 'text-amber-600'"
+                :class="isPaymentOverdue(reg) ? 'text-red-700' : canCollectPayment(reg) ? 'text-amber-600' : 'text-gray-500'"
               >
                 {{ paymentTimeStatus(reg) }}
               </p>
@@ -543,7 +560,7 @@ onMounted(loadRegistrations)
                 </div>
                 <div
                   class="mt-1 font-medium"
-                  :class="isPaymentOverdue(reg) ? 'text-red-700' : 'text-amber-600'"
+                  :class="isPaymentOverdue(reg) ? 'text-red-700' : canCollectPayment(reg) ? 'text-amber-600' : 'text-gray-500'"
                 >
                   {{ paymentTimeStatus(reg) }}
                 </div>
@@ -571,7 +588,7 @@ onMounted(loadRegistrations)
             <td class="py-3 pr-4 align-top">
               <span
                 class="font-medium"
-                :class="reg.payment_status === 'paid' ? 'text-green-700' : 'text-amber-600'"
+                :class="reg.payment_status === 'paid' ? 'text-green-700' : canCollectPayment(reg) ? 'text-amber-600' : 'text-gray-500'"
               >
                 {{ paymentStatusLabel(reg) }}
               </span>
