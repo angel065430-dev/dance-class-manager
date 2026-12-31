@@ -191,7 +191,7 @@ function paymentTimeStatus(reg: AdminOrderGroup) {
 function isPaymentOverdue(reg: AdminOrderGroup) {
   return (
     showPaymentDeadline(reg) &&
-    reg.payment_due_at !== null &&
+    reg.payment_due_at != null &&
     Date.parse(reg.payment_due_at) <= Date.now()
   )
 }
