@@ -127,7 +127,7 @@ function canCollectPayment(reg: AdminOrderGroup) {
 }
 
 function showPaymentDeadline(reg: AdminOrderGroup) {
-  return canCollectPayment(reg) && reg.payment_method !== 'line_pay_on_site'
+  return canCollectPayment(reg) && reg.payment_method !== 'line_pay_on_site' && Boolean(reg.payment_due_at)
 }
 
 function paymentStatusLabel(reg: AdminOrderGroup) {
@@ -170,14 +170,10 @@ function formatDateTime(value: string | Date) {
   }).format(new Date(value))
 }
 
-function paymentDeadline(createdAt: string) {
-  return new Date(new Date(createdAt).getTime() + 24 * 60 * 60 * 1000)
-}
-
 function paymentTimeStatus(reg: AdminOrderGroup) {
-  if (reg.payment_status !== 'pending' || !orderHasActive(reg)) return ''
+  if (!showPaymentDeadline(reg) || !reg.payment_due_at) return ''
 
-  const differenceMs = paymentDeadline(reg.order_created_at).getTime() - Date.now()
+  const differenceMs = Date.parse(reg.payment_due_at) - Date.now()
   const differenceMinutes = Math.ceil(Math.abs(differenceMs) / (60 * 1000))
 
   if (differenceMinutes < 60) {
@@ -194,9 +190,9 @@ function paymentTimeStatus(reg: AdminOrderGroup) {
 
 function isPaymentOverdue(reg: AdminOrderGroup) {
   return (
-    reg.payment_status === 'pending' &&
-    orderHasActive(reg) &&
-    paymentDeadline(reg.order_created_at).getTime() <= Date.now()
+    showPaymentDeadline(reg) &&
+    reg.payment_due_at !== null &&
+    Date.parse(reg.payment_due_at) <= Date.now()
   )
 }
 
@@ -426,11 +422,11 @@ onMounted(loadRegistrations)
               </span>
             </div>
 
-            <template v-if="showPaymentDeadline(reg)">
+            <template v-if="showPaymentDeadline(reg) && reg.payment_due_at">
               <div class="mt-2 flex justify-between gap-3">
                 <span class="text-gray-500">付款期限</span>
                 <span class="text-right text-gray-800">
-                  {{ formatDateTime(paymentDeadline(reg.order_created_at)) }}
+                  {{ formatDateTime(reg.payment_due_at) }}
                 </span>
               </div>
               <p
@@ -554,9 +550,9 @@ onMounted(loadRegistrations)
                 {{ formatDateTime(reg.order_created_at) }} 報名
               </div>
 
-              <template v-if="showPaymentDeadline(reg)">
+              <template v-if="showPaymentDeadline(reg) && reg.payment_due_at">
                 <div class="mt-1 text-gray-500">
-                  {{ formatDateTime(paymentDeadline(reg.order_created_at)) }} 前付款
+                  {{ formatDateTime(reg.payment_due_at) }} 前付款
                 </div>
                 <div
                   class="mt-1 font-medium"
