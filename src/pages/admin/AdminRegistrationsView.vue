@@ -91,9 +91,12 @@ const classOptions = computed(() =>
 const orderGroups = computed(() => groupRowsByOrder(registrations.value))
 
 const showCancelled = ref(false)
+const paymentFilter = ref<'all' | 'unpaid' | 'paid'>('all')
 
 const matchingRegistrations = computed(() => {
   return orderGroups.value.filter((r) => {
+    if (paymentFilter.value === 'unpaid' && !canCollectPayment(r)) return false
+    if (paymentFilter.value === 'paid' && r.payment_status !== 'paid') return false
     if (classFilter.value && !r.registrations.some((item) => item.class_id === classFilter.value)) return false
 
     if (searchText.value) {
@@ -320,6 +323,12 @@ onMounted(loadRegistrations)
         <option v-for="option in classOptions" :key="option.id" :value="option.value">
           {{ option.label }}
         </option>
+      </select>
+
+      <select v-model="paymentFilter" aria-label="付款狀態" class="rounded border border-gray-300 px-3 py-2 text-sm">
+        <option value="all">全部付款狀態</option>
+        <option value="unpaid">未付款</option>
+        <option value="paid">已付款</option>
       </select>
 
       <input
